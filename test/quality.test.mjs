@@ -28,6 +28,25 @@ test('口播拆句、句内逐词时间、句子连成一段', () => {
   assert.equal(w.at(-1).end, 2)
 })
 
+test('逐句配音：念出来明显比估算长的重念，留最短的那次', { timeout: 60_000 }, async () => {
+  const { voiceSegment } = await import('../src/host/narration.js')
+  const { ffmpeg } = await import('../src/host/runtime.js')
+  const dir = mkdtempSync(join(tmpdir(), 'lovideo-voice-'))
+  mkdirSync(join(dir, 'voice'))
+  // 假配音：第一次念成 7 秒，之后 2.6 秒（都是正弦音，不会被当静音裁掉）
+  const made = []
+  const speak = async (text, out) => {
+    const sec = made.length === 0 ? 7 : 2.6
+    made.push(sec)
+    await ffmpeg(['-f', 'lavfi', '-i', `sine=frequency=440:duration=${sec}`, '-ar', '24000', '-ac', '1', out])
+    return sec
+  }
+  const r = await voiceSegment({ segId: 'shot-1', texts: ['月底一翻钱包，钱都花哪了？'], workDir: dir, speak })
+  assert.deepEqual(made, [7, 2.6])
+  assert.equal(r.sentences[0].tries, 2)
+  assert.ok(Math.abs(r.sentences[0].end - r.sentences[0].start - 2.6) < 0.2, JSON.stringify(r.sentences[0]))
+})
+
 test('检查图取帧：短段 6 帧、10 秒以上 9 帧，开头结尾都看得到', () => {
   const short = sheetFrames(90, 30)
   assert.equal(short.length, 6)

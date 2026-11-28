@@ -2,9 +2,10 @@
 // 再写出风格包要读的 narration.json（每句所在段、整片起止秒、逐词时间）。
 //   时序（网站 src/lovideo/narration/layout.ts）：段首留白 150 ms、句间停顿 250 ms、段尾留白 400 ms；一句最多 60 字。
 //   逐词时间：网站用配音服务返回的词时间；本机的配音服务大多不给，按字数在句内均分（风格包没有词时间时也是这样估的）。
-import { rmSync, writeFileSync } from 'node:fs'
+import { renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ffmpeg, mediaSeconds } from './runtime.js'
+import { estimateSeconds } from './localvoice.js'
 
 export const HEAD = 0.15
 export const GAP = 0.25
@@ -72,14 +73,29 @@ export async function voiceSegment({ segId, texts, workDir, speak, signal }) {
   for (const [i, text] of texts.entries()) {
     const file = join('voice', `${segId}-s${i + 1}.wav`)
     const raw = join(workDir, 'voice', `${segId}-s${i + 1}.raw.wav`)
-    if (!((await speak(text, raw, signal)) > 0)) throw new Error(`第 ${i + 1} 句没有念出声音：${text.slice(0, 30)}`)
-    // 和网站一样：按 -40 dBFS 裁掉前后多余的静音，只留 50 ms，句子的起止才准
-    const trim = 'silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05'
-    await ffmpeg(['-i', raw, '-af', `${trim},areverse,${trim},areverse`, '-ar', '24000', '-ac', '1', join(workDir, file)], { signal })
-    rmSync(raw, { force: true })
-    const sec = await mediaSeconds(join(workDir, file))
+    const take = join(workDir, 'voice', `${segId}-s${i + 1}.take.wav`)
+    // 离线配音模型不稳定：同一句话有时念出两倍长（中间多出停顿或多余的声音）。实测同一句连念 4 次是
+    // 4.9、8.7、4.6、5.0 秒，片子里那次 10.6 秒，一镜因此从 19 秒拖到 32 秒。
+    // 念出来明显比估算长就重念，最多 3 次，留最短的那次。
+    const expected = estimateSeconds([text])
+    let sec = 0
+    let tries = 0
+    while (tries < 3) {
+      tries++
+      if (!((await speak(text, raw, signal)) > 0)) throw new Error(`第 ${i + 1} 句没有念出声音：${text.slice(0, 30)}`)
+      // 和网站一样：按 -40 dBFS 裁掉前后多余的静音，只留 50 ms，句子的起止才准
+      const trim = 'silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05'
+      await ffmpeg(['-i', raw, '-af', `${trim},areverse,${trim},areverse`, '-ar', '24000', '-ac', '1', take], { signal })
+      rmSync(raw, { force: true })
+      const got = await mediaSeconds(take)
+      if (!sec || (got > 0.05 && got < sec)) {
+        renameSync(take, join(workDir, file))
+        sec = got
+      } else rmSync(take, { force: true })
+      if (sec <= expected * 1.5 + 0.8) break
+    }
     if (!(sec > 0.05)) throw new Error(`第 ${i + 1} 句裁掉静音后没有声音：${text.slice(0, 30)}`)
-    lines.push({ id: `${segId}-s${i + 1}`, text, file, start: r3(at), end: r3(at + sec) })
+    lines.push({ id: `${segId}-s${i + 1}`, text, file, start: r3(at), end: r3(at + sec), ...(tries > 1 ? { tries } : {}) })
     at += sec + GAP
   }
   const file = join('voice', `${segId}.wav`)
