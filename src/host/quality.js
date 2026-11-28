@@ -17,7 +17,9 @@ const SHEET_FRAMES = 6
 // 10 秒以上的段取 9 帧（3×3）：一段十几二十秒有好几个节拍，6 帧会漏掉
 const SHEET_FRAMES_LONG = 9
 const SHEET_LONG_S = 10
-const SHEET_EDGE = 400
+// 每帧长边 640：400 的时候小字和被挡住的字在图上根本看不出来（V4.1 Flash 做的片子里，
+// 标签压在线上、色标挤成一团、字被建筑挡住，都是这样漏过去的）
+const SHEET_EDGE = 640
 
 /** 检查图取哪几帧（段内帧号）：把段均分成 n 份取每份中间那帧，开头和结尾都看得到 */
 export function sheetFrames(frames, fps) {
@@ -54,19 +56,21 @@ export async function sheetFromVideo(video, picked, signal) {
   }
 }
 
-const REVIEW_RULES = `You check one segment of a short film before the viewer sees it. The image below is its contact sheet: frames spread evenly across the segment, left to right, top to bottom. The platform adds the subtitles later in the bottom band, so their absence is not a defect.
+const REVIEW_RULES = `You check one segment of a short film before the viewer sees it. The image below is its contact sheet: frames spread evenly across the segment, left to right, top to bottom. The platform adds the subtitles later in the bottom band, so their absence is not a defect. A number still counting up or a text still being typed is not a defect.
 
-Report only defects a viewer would notice at once:
-- text overlapping other text or graphics so that it cannot be read;
+Look at every frame, then compare the sheet with what the segment should show (given after the image). Report only defects a viewer would notice at once:
+- text overlapping other text, lines or graphics, or hidden behind a shape, so that it cannot be read;
 - text or a key graphic cut off by the frame edge;
 - a shape, colour block or element that hides the subject or fills a large part of the frame and is clearly not meant to be there (for example a highlight, glow or particle drawn many times too large);
 - a frame that is empty or visibly broken (a deliberate build-up at the very start is fine);
 - garbled or missing characters;
 - on-screen text that contradicts the approved copy;
-- the main subject the description names is nowhere to be seen in any frame (a stylised or simplified drawing of it is fine).
-Taste, pacing, colour and small alignment are not defects.
+- something the description says must be on screen is nowhere to be seen in any frame, or is drawn so that it cannot be recognised: its main subject, a title it asks for, a shape it says must close or connect, the colours it names (for example lines that should each have their own colour are all grey);
+- the content is squeezed into a small part of the frame while about half of the frame or more stays empty in most frames;
+- explanatory text so small that it could not be read on a phone.
+Taste, pacing and small alignment are not defects.
 
-Reply with exactly OK if there is none. Otherwise reply with at most 3 lines, one defect per line: the frame number (1 is the first), what is wrong, and the fix.`
+Reply with exactly OK if there is none. Otherwise reply with at most 4 lines, the worst first, one defect per line: the frame number (1 is the first), what is wrong, and the fix.`
 
 /**
  * 看一次检查图。没有毛病返回空串，有毛病返回最多 3 行；看不了抛错。
@@ -74,19 +78,21 @@ Reply with exactly OK if there is none. Otherwise reply with at most 3 lines, on
  */
 export async function reviewSheet(seg, png, signal) {
   const copy = Object.entries(seg.copy || {}).filter(([, v]) => String(v).trim()).map(([k, v]) => `${k}: ${v}`).join('; ') || '(none)'
-  const about = `Segment title: ${seg.title || seg.id}\nWhat it should show: ${seg.description || '(not given)'}\nOn-screen copy the user approved: ${copy}`
+  const said = (seg.sentences || []).join(' / ') || '(no voice-over)'
+  const about = `Segment title: ${seg.title || seg.id}\nWhat it should show, in order: ${seg.description || '(not given)'}\nOn-screen copy the user approved: ${copy}\nVoice-over, in order: ${said}${seg.direction ? `\nThe film's look: ${seg.direction}` : ''}`
   // 回答最多 3 行，但思考也算输出：上限给宽一点，不然毛病说到一半被截断（网站实测过）
   const r = await chat({
     system: 'You review contact sheets of short-film segments.',
     messages: [userMessage([{ type: 'text', text: REVIEW_RULES }, await imageBlock(png), { type: 'text', text: about }])],
-    maxTokens: 4000,
-    light: true,
+    maxTokens: 6000,
+    // 中间档推理：最低一档（DeepSeek 是不思考）只会说 OK
+    light: 'mid',
     signal,
   })
   const lines = r.text.split('\n').map(l => l.trim()).filter(Boolean)
   if (!lines.length) throw new Error('看检查图没有回答')
   if (lines[0].replace(/\.$/, '').toUpperCase() === 'OK') return ''
-  return lines.slice(0, 3).join('\n')
+  return lines.slice(0, 4).join('\n')
 }
 
 /** 交回制作会话的话：检查图里看到的毛病 */

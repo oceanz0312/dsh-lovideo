@@ -11,7 +11,7 @@ const FONTS = join(homedir(), '.dsh', 'lovideo', 'runtime', 'fonts')
 if (!process.env.LOVIDEO_FONTS_DIR && existsSync(FONTS)) process.env.LOVIDEO_FONTS_DIR = FONTS
 
 const { sheetFrames, stillSentences, motionSteps } = await import('../src/host/quality.js')
-const { placeFor, applyDraw } = await import('../src/host/segment.js')
+const { placeFor, applyDraw, missingCopy, referenceOf } = await import('../src/host/segment.js')
 const { sentencesOf, wordsOf, joinSentences } = await import('../src/host/narration.js')
 const { renderPage, startSite, closeBrowser } = await import('../src/host/render.js')
 const { bindLlm } = await import('../src/host/llm.js')
@@ -76,6 +76,24 @@ test('段会话只能写自己的段目录，路径用网站沙箱的写法', ()
   // 一处不对就一个都不写
   assert.throws(() => applyDraw({ files: [{ path: 'ok.js', content: 'x' }], edits: [{ path: 'scene.js', old: 'nope', new: '' }] }, place), /Nothing was written/)
   assert.ok(!existsSync(join(proj, 'shot-1', 'ok.js')))
+})
+
+test('屏幕文字核对：导演要求的字少了就退回；拆开写的算有，从 copy 里取字的不查', () => {
+  const proj = mkdtempSync(join(tmpdir(), 'lovideo-copy-'))
+  mkdirSync(join(proj, 'shot-1'))
+  const copy = { text1: '世界第一枚邮票', text2: '283 米', text3: '1840' }
+  writeFileSync(join(proj, 'shot-1', 'scene.js'), "N.panel({ label: '高度', value: 283, unit: '米' }); N.text('1840')")
+  assert.deepEqual(missingCopy(proj, 'shot-1', copy), ['世界第一枚邮票'])
+  writeFileSync(join(proj, 'shot-1', 'scene.js'), "N.title('世界第一枚邮票'); N.panel({ value: 283, unit: '米' }); N.text('1840')")
+  assert.deepEqual(missingCopy(proj, 'shot-1', copy), [])
+  writeFileSync(join(proj, 'shot-1', 'scene.js'), 'for (const t of Object.values(seg.copy)) N.text(t)')
+  assert.deepEqual(missingCopy(proj, 'shot-1', copy), [])
+  assert.deepEqual(missingCopy(proj, 'shot-1', {}), [])
+  // 做好的一镜的画面代码给后面的镜头做参照
+  const ref = referenceOf(proj, 'shot-1')
+  assert.equal(ref.id, 'shot-1')
+  assert.equal(ref.files[0].path, '/work/proj/shot-1/scene.js')
+  assert.equal(referenceOf(proj, 'shot-9'), null)
 })
 
 test('平台围栏：写死横版尺寸的页面在竖版里判失败，铺满的通过', { timeout: 120_000 }, async () => {

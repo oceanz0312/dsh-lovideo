@@ -23,6 +23,7 @@ const LINE = ['天宫空间站由天和核心舱、问天实验舱和梦天实�
 const scene = (n, narration = LINE) => ({ title: `第${n}镜`, description: '画面', narration, seconds: 15 })
 const args = extra => ({
   title: '测试', style: 'style-test', aspect: '16:9', duration: 30, subtitles: true,
+  direction: '深色底上一个黄色的圆和白色大标题，圆在画面正中、标题在圆的上方；主色是深蓝，强调色只用黄色；字用粗黑体，镜头固定不动，节奏平稳。',
   voice: { use: true, why: '讲解片' }, music: { use: true, brief: '轻快钢琴', prompt: 'light piano' },
   scenes: [scene(1), scene(2)], ...extra,
 })
@@ -45,11 +46,13 @@ test('口播太短的镜头被退回，退回带记号、不算给用户看的�
 test('一句口播超过 60 个字符整版退回（和网站一样），分镜里按句存', async () => {
   const tooLong = '天宫空间站由天和核心舱、问天实验舱和梦天实验舱组成，三个舱拼成一个 T 字，总重约六十八吨，航天员可以在三个舱之间来回走动。'
   await assert.rejects(plan.execute(args({ scenes: [scene(1, [tooLong]), scene(2)] })), e => /超过 60 个字符/.test(e.message) && e.message.startsWith('【请改好后再调用】'))
-  const r = await plan.execute(args({ direction: '深色底、黄色强调色、粗黑体大标题' }))
+  const dir = '深色底、黄色强调色、粗黑体大标题：标题在画面上方三分之一处，主体放在正中，数字用黄色放大；全片镜头固定，只有元素在动，节奏平稳不急。'
+  await assert.rejects(plan.execute(args({ direction: '深色底、黄色强调色' })), /direction（整片的画面设定）太短/)
+  const r = await plan.execute(args({ direction: dir }))
   const w = requireWork(r.work_id)
   assert.deepEqual(w.plan.scenes[0].sentences, LINE)
   assert.equal(w.plan.scenes[0].narration, LINE.join(''))
-  assert.equal(w.plan.direction, '深色底、黄色强调色、粗黑体大标题')
+  assert.equal(w.plan.direction, dir)
 })
 
 test('有口播的镜头长度按口播算，不按导演给的秒数拉长', async () => {

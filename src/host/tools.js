@@ -401,7 +401,7 @@ const plan = tool({
   name: 'lovideo_plan',
   description: '出分镜或改分镜（每次都给完整的分镜）。先把用户给的事实列进 facts，再排镜头，每条事实都要落到某一镜的口播或屏幕文字里。镜头少而长：大约每 15 到 25 秒一镜，一镜里按口播顺序装好几个画面变化，不要给单独一个节拍或标题卡开一镜。分镜以卡片展示给用户，卡片上有「确认开拍」按钮，卡片自己会请用户审阅，调用后这一轮就结束，不要再问要不要开拍。只在用户确认（点按钮或明确说开拍）后才调用 lovideo_produce；改分镜就带上 work_id 再调用一次本工具。成片已经做好后，用户只想改某几镜（字幕、口播、重画、裁短、调顺序）时不要用本工具，用 lovideo_revise；改分镜后重新开拍时，没改动的镜头会自动沿用。',
   parameters: {
-    type: 'object', additionalProperties: false, required: ['title', 'style', 'aspect', 'duration', 'scenes', 'voice', 'music', 'subtitles'],
+    type: 'object', additionalProperties: false, required: ['title', 'style', 'aspect', 'duration', 'direction', 'scenes', 'voice', 'music', 'subtitles'],
     properties: {
       work_id: { type: 'string', description: '改已有作品的分镜时填；新片子不填' },
       title: { type: 'string', description: '片名' },
@@ -427,7 +427,7 @@ const plan = tool({
         },
       },
       facts: { type: 'array', maxItems: 16, items: { type: 'string' }, description: '这部片子要讲的事实，从用户的话和资料里一条条摘出来，数字、名字照原样（例如「马龙峰海拔 4122 米」「2023 年 12 月 6 日开业」）。出分镜前先列它，再把每一条安排进某一镜的口播或屏幕文字；带数字的事实如果哪儿都没用上，分镜会被退回（确实不讲就从这里删掉）。用户没给具体事实就不填' },
-      direction: { type: 'string', description: '整片的画面方向（给制作看，用户的语言写）：配色、字体、版式、动效和节奏。风格没有固定的画面样子（比如「我的风格」里的通用画布）时必填，从用户的话出发、没说的按题材选；每镜由单独的制作模型照它画，要具体到各镜看起来是同一部片子。风格有固定样子时可以不填' },
+      direction: { type: 'string', description: '整片的画面设定，必填，60 到 400 个字，用用户的语言写。每一镜由单独的制作模型画，都靠它画成同一部片子：贯穿各镜的主体长什么样、在画面的什么位置；主色、强调色各是什么、用在哪；字放在哪、多大；镜头怎么走、节奏快慢。后一镜接着前一镜的画面时在这里写明（比如「全片是同一张线路图，一镜一镜往上加线」）。照风格的制作说明写，不要和它冲突' },
       scenes: { type: 'array', minItems: 1, maxItems: 20, items: SCENE },
       note: { type: 'string', description: '这一版改了什么（改分镜时填，会显示在卡片上）' },
     },
@@ -470,6 +470,7 @@ const plan = tool({
       const longText = Object.values(s.copy).filter(x => [...x].length > SCREEN_TEXT_MAX)
       if (longText.length) problems.push(`第 ${i + 1} 镜的屏幕文字太长：${longText.map(x => `「${x}」`).join('')}。每条最多 ${SCREEN_TEXT_MAX} 个字，观众来不及读长句`)
     })
+    if ([...String(args.direction || '').trim()].length < 60) problems.push('direction（整片的画面设定）太短，至少 60 个字：写清贯穿各镜的主体长什么样、放在哪，主色和强调色，字的位置和大小，镜头怎么走。各镜分开画，全靠它画成同一部片子')
     const facts = (Array.isArray(args.facts) ? args.facts : []).map(x => String(x || '').trim()).filter(Boolean)
     const said = scenes.map(s => `${s.sentences.join(' ')} ${Object.values(s.copy).join(' ')}`).join(' ')
     const unused = facts.filter(f => numbersIn(f).length && !numbersIn(f).some(n => said.includes(n)))

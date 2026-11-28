@@ -81,6 +81,8 @@ What gets a segment sent back most often, so get it right the first time (where 
 - Reading time. A text must stay fully on screen at least 1.5 s plus 0.22 s for each Chinese character (0.07 s for each other character) before it leaves or its shot ends: a 6-character label needs about 2.8 s, a 12-character line about 4.2 s. So few and short texts, brought in early; never a text that appears in the last two seconds of its shot.
 - The approved on-screen texts. \`copy\` in your production context lists the texts the user approved for this segment: show each of them, spelled exactly, and take numbers from \`confirmed.inputs\` exactly; add no long text of your own.
 - One action per sentence. Each voice-over sentence gets one clear visible action; few, large elements, not many small ones. Whatever the description names must be recognisable at a glance: simple, deliberate shapes.
+- Draw everything the description asks for. Before you call draw, go through the description clause by clause and the \`copy\` texts one by one and check each is in your scene: a title it asks for, a shape it says must close or connect, the colours it names. Nothing the description lists may be dropped or swapped for something easier.
+- Use the frame. The content fills most of the frame; no large empty area while everything sits small in one corner or one band. Explanatory text is big enough to read on a phone (at least about 3.5% of the frame's height); labels never sit on top of lines, of each other or behind a shape.
 - Start from the prepared draft and keep its structure: replace its sample content with this segment's through \`edits\`; do not rewrite the file from scratch unless the draft cannot hold the scene.
 Write compactly: no comments, no text before or after the call, nothing restated from the brief; draw repeated elements with a loop or a small helper. Compact code must still draw every beat in full.${resume ? `\n\nResume: an earlier attempt at this segment did not finish. ${PROJ}/${segId}/ holds what it left; reuse what is there.` : ''}`
 }
@@ -159,6 +161,37 @@ function preparedText({ proj, segId, styleDir, resume }) {
     parts.push(`${resume ? 'Current' : 'Draft it wrote, as it is now,'} ${virt(f)}:\n\`\`\`${ext}\n${readFileSync(f, 'utf8').trimEnd()}\n\`\`\``)
   }
   return parts.join('\n\n')
+}
+
+/**
+ * 导演要求的屏幕文字里，画面代码里找不到的那几条。不花模型调用：小模型常常悄悄丢掉几条
+ * （V4.1 Flash 实测一镜 8 条丢了 3 条，片名大字整个没画）。
+ * 一条字可能被组件拆开写（「283 米」写成 value: 283, unit: '米'），所以按「连着的汉字、单词、数字」分块找，每块都在才算有。
+ * 代码从 segment.json 的 copy 里取字的（风格的草稿这样写）不查。
+ */
+export function missingCopy(proj, segId, copy) {
+  const texts = Object.values(copy || {}).map(x => String(x || '').trim()).filter(Boolean)
+  if (!texts.length) return []
+  const src = walk(join(proj, segId)).filter(f => /\.(js|mjs|ts|tsx|jsx|html|css|svg)$/i.test(f) && statSync(f).size <= 400_000).map(f => readFileSync(f, 'utf8')).join('\n')
+  if (/\bcopy\b/.test(src)) return []
+  const flat = src.replace(/\s+/g, '')
+  return texts.filter(t => {
+    const parts = t.match(/[一-鿿]{2,}|[A-Za-z]{3,}|\d+(?:\.\d+)?/g) || []
+    return parts.length > 0 && !parts.every(p => flat.includes(p))
+  })
+}
+
+/** 这部片子已经做好的一镜（一般是第一镜）的画面代码：后面的镜头照它的版式、配色、名字和位置画，才是同一部片子 */
+export function referenceOf(proj, segId) {
+  const files = walk(join(proj, segId)).filter(f => /\.(js|mjs|ts|tsx|jsx|html|css)$/i.test(f) && statSync(f).size <= 24_000)
+  if (!files.length) return null
+  return { id: segId, files: files.slice(0, 3).map(f => ({ path: `${PROJ}/${relative(proj, f).split(sep).join('/')}`, content: readFileSync(f, 'utf8') })) }
+}
+
+function referenceText(ref) {
+  if (!ref?.files?.length) return ''
+  const body = ref.files.map(f => `${f.path}:\n\`\`\`js\n${f.content.trimEnd().slice(0, 14_000)}\n\`\`\``).join('\n\n')
+  return `Segment ${ref.id} of this film is already made; its files follow (read-only, do not edit them). Your segment must look like the same film: use the same layout constants, palette, sizes, fonts, names and positions for everything that appears in both, and where your description says the picture continues from the previous segment, start from the state that segment ends in. Take its look, not its content.\n\n${body}`
 }
 
 /** 这一段目录里唯一的源文件（会话里的写法）；没有或不止一个返回 null */
@@ -283,7 +316,7 @@ export async function makeSegmentSession(o) {
   const logDir = join(proj, '.log')
   mkdirSync(logDir, { recursive: true })
   const lines = (narration?.sentences || []).filter(x => x.segment === seg.id)
-  const scene = work.plan.scenes.find(s => s.id === seg.id) || seg
+  const scene = { ...(work.plan.scenes.find(s => s.id === seg.id) || seg), direction: work.plan.direction || '' }
   const seeImages = await canSeeImages(signal)
   // 检查图和画面变化各最多退回两次。网站各只查一次（Opus 改完很少改坏）；小模型被退回后常把别处改坏：
   // V4.1 Flash 实测一段被「画面不动」退回后改成了前 10 秒空白纸面，第二次不查就直接出片了。
@@ -367,6 +400,7 @@ export async function makeSegmentSession(o) {
       segmentNote(seg.id, agents, resume, size),
       `Production context (task data, prepared for this attempt):\n${JSON.stringify(productionContext({ work, segments, seg, fps, size, narration, styleSlug: style.slug, redraw }), null, 1)}`,
       preparedText({ proj, segId: seg.id, styleDir: style.dir, resume }),
+      referenceText(o.reference),
       seg.brief ? `The user asked to redraw this segment: ${seg.brief}` : '',
     ].filter(Boolean).join('\n\n')
     const messages = [userMessage([{ type: 'text', text: shared }, { type: 'text', text: brief }])]
@@ -375,6 +409,7 @@ export async function makeSegmentSession(o) {
     let nudged = 0
     let lastWritten = null
     let badJson = 0
+    let copyChecks = 0
     while (calls < TOOL_CALL_LIMIT && renders < SEGMENT_RENDERS) {
       if (signal.aborted) throw paused()
       attempts++
@@ -425,6 +460,12 @@ export async function makeSegmentSession(o) {
           }
           if (call.name !== 'draw') throw new Error(`no tool named ${call.name}; use draw or read`)
           lastWritten = applyDraw(args, place, lastWritten || onlySource(proj, seg.id)) || lastWritten
+          // 导演要求的屏幕文字少了：不渲染，直接退回（最多拦两次，免得卡死在一条写法不同的字上）
+          const dropped = copyChecks < 2 ? missingCopy(proj, seg.id, scene.copy) : []
+          if (dropped.length) {
+            copyChecks++
+            throw new Error(`These approved on-screen texts are not in your scene: ${dropped.map(x => `"${x}"`).join(', ')}. Show each of them on screen, spelled exactly as given (a text may be split into a label and a number), each long enough to be read. Nothing was rendered`)
+          }
           renders++
           const r = await submit()
           if (r.ok) {
