@@ -32,9 +32,10 @@ test('跑不了时给出原因', () => {
 })
 
 test('估计口播时长：中文按字、英文按词', () => {
-  assert.ok(Math.abs(estimateSeconds(['一'.repeat(87)]) - 20) < 0.01)
-  // 数字按位算：「2022 年」不是一个词
-  assert.ok(Math.abs(estimateSeconds(['2022 年']) - (4 * 0.28 + 1 / 4.35)) < 0.01)
+  assert.ok(Math.abs(estimateSeconds(['一'.repeat(80)]) - 20) < 0.01)
+  // 数字按位算：「2022 年」不是一个词；句子中间的逗号要停顿，句末的不算
+  assert.ok(Math.abs(estimateSeconds(['2022 年']) - (4 * 0.25 + 0.25)) < 0.01)
+  assert.ok(Math.abs(estimateSeconds(['一二三四，五六七八。']) - (8 * 0.25 + 0.4)) < 0.01)
   assert.ok(Math.abs(estimateSeconds([Array(26).fill('word').join(' ')]) - 10) < 0.01)
 })
 

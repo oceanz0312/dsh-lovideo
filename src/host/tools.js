@@ -388,7 +388,7 @@ const SCENE = {
   properties: {
     title: { type: 'string', description: '这一镜的标题，4 到 12 个字' },
     description: { type: 'string', description: `这一镜的画面，写给制作看（它只看得到这一镜）。最多 ${DESCRIPTION_MAX} 个字，超了整版退回。写法：按口播的句子顺序，一句口播对一个画面动作（什么东西出现、怎么动），用分号隔开；不写一长串镜头调度，不写画不完的东西。同一个东西各镜用同一个名字` },
-    narration: { type: 'array', items: { type: 'string' }, description: `这一镜的口播，一句一项，按念的顺序，最多 ${SENTENCES_MAX} 句。每句都是带具体信息的完整句子：最多 ${SENTENCE_MAX} 个字符（长句在自然停顿处拆成两项），最少 ${SENTENCE_MIN_HAN} 个汉字（「慢慢来。」这种凑数的短句并进相邻的句子），不合格整版退回。数字写阿拉伯数字。不要旁白就给空数组。全片口播总字数约等于「片长秒数 × 4.3」，数字每一位算一个多字（10 秒约 43 字、30 秒约 130 字、60 秒约 260 字；英文每秒约 2.5 个词），按镜头分下去；30 秒以上的片子每镜至少 15 秒` },
+    narration: { type: 'array', items: { type: 'string' }, description: `这一镜的口播，一句一项，按念的顺序，最多 ${SENTENCES_MAX} 句。每句都是带具体信息的完整句子：最多 ${SENTENCE_MAX} 个字符（长句在自然停顿处拆成两项），最少 ${SENTENCE_MIN_HAN} 个汉字（「慢慢来。」这种凑数的短句并进相邻的句子），不合格整版退回。数字写阿拉伯数字。不要旁白就给空数组。全片口播总字数约等于「片长秒数 × 3.5」，连数字和标点一起算（10 秒约 35 字、30 秒约 105 字、60 秒约 210 字；英文每秒约 2.2 个词），按镜头分下去；30 秒以上的片子每镜至少 15 秒` },
     screen_text: { type: 'array', maxItems: 8, items: { type: 'string' }, description: `这一镜屏幕上要出现的字：标题、标签、关键数字，每条最多 ${SCREEN_TEXT_MAX} 个字，按出现的顺序。用词和口播里的说法一致（口播说「马龙峰 4122 米」，屏幕就写「马龙峰 4122 米」）。每条字要在画面上停够时间才读得完（约 1.5 秒加每个字 0.2 秒），所以宁少勿多：一句口播最多配一两条。不需要屏幕文字就不填` },
     seconds: { type: 'number', description: '只在没有口播时填：这一镜几秒（15 到 60）。有口播时不用填，长度由口播念完的时间决定' },
   },
@@ -486,7 +486,7 @@ const plan = tool({
     }
     const est = scenes.reduce((n, s) => n + s.seconds, 0)
     // 直接告诉导演字数预算：中文每秒约 4.5 个字，所以「片长 × 4.5」就是全片口播的字数上限（短片最容易超）
-    if (est > Math.max(duration * 1.15, duration + 3)) throw fixable(`这版分镜估计约 ${Math.round(est)} 秒，比目标片长 ${duration} 秒长。全片口播一共写约 ${Math.round(duration * 4.3)} 个字以内（中文每秒约 4.3 个字，数字每一位算一个多字），删掉信息量最少的句子后再出；用户给的事实尽量留着，删修饰和重复`)
+    if (est > Math.max(duration * 1.15, duration + 3)) throw fixable(`这版分镜估计约 ${Math.round(est)} 秒，比目标片长 ${duration} 秒长。全片口播一共写约 ${Math.round(duration * 3.5)} 个字以内（配音每秒约 4 个字，逗号还要停顿，数字每一位算一个字），删掉信息量最少的句子后再出；用户给的事实尽量留着，删修饰和重复`)
     // 比目标短很多：提醒导演还能不能补有用的内容；补不了就保持短（不在这里报错，内容优先）
     const short = est < duration * 0.7 ? `这版约 ${Math.round(est)} 秒，比目标 ${duration} 秒短。如果用户给的资料里、或用 web_search 搜到的可靠资料里还有值得讲的具体内容，可以补进来再出一版；没有就保持现在的长度，不要凑。` : ''
     const pickOn = (key, suggested) => (typeof userSet[key] === 'boolean' ? userSet[key] : suggested)

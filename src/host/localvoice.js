@@ -262,9 +262,9 @@ export async function musicLocal({ prompt, seconds, out }) {
 /* ---------- 按口播长度挑模型 ---------- */
 
 /**
- * 估计口播时长：中文每秒约 4.35 个字，数字每一位约 0.28 秒，英文每秒约 2.6 个词。
- * 按 40 镜实际配音拟合（2026-11-28）：以前把「2022」「4122」这样一串数字当一个词算，
- * 数字多的镜头估得比实际短三成，成片比目标长。
+ * 估计口播时长：中文每秒 4 个字，数字每一位 0.25 秒，句子中间每个逗号顿号停 0.4 秒，英文每秒约 2.6 个词。
+ * 按 130 句离线配音的实际时长拟合（2026-11-29，均方根误差 0.9 秒）。以前按每秒 4.5 个字、
+ * 不算停顿、「2022」这样一串数字当一个词，估得比实际短两成，30 秒的片子常常做成 38 到 42 秒。
  */
 export function estimateSeconds(texts) {
   let s = 0
@@ -273,7 +273,9 @@ export function estimateSeconds(texts) {
     const han = (text.match(/[一-鿿]/g) || []).length
     const digits = (text.match(/\d/g) || []).length
     const words = text.replace(/[一-鿿\d]/g, ' ').split(/\s+/).filter(w => /[a-z]/i.test(w)).length
-    s += han / 4.35 + digits * 0.28 + words / 2.6
+    // 句子中间每个逗号、顿号、冒号、分号都要停一下
+    const pauses = (text.replace(/[，、：；,:;。！？!?.\s]+$/, '').match(/[，、：；,:;]/g) || []).length
+    s += han * 0.25 + digits * 0.25 + pauses * 0.4 + words / 2.6
   }
   return s
 }

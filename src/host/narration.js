@@ -92,7 +92,7 @@ export async function voiceSegment({ segId, texts, workDir, speak, signal }) {
         renameSync(take, join(workDir, file))
         sec = got
       } else rmSync(take, { force: true })
-      if (sec <= expected * 1.5 + 0.8) break
+      if (sec <= expected * 1.4 + 0.6) break
     }
     if (!(sec > 0.05)) throw new Error(`第 ${i + 1} 句裁掉静音后没有声音：${text.slice(0, 30)}`)
     lines.push({ id: `${segId}-s${i + 1}`, text, file, start: r3(at), end: r3(at + sec), ...(tries > 1 ? { tries } : {}) })

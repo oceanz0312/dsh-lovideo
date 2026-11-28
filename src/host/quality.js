@@ -66,6 +66,7 @@ Look at every frame, then compare the sheet with what the segment should show (g
 - garbled or missing characters;
 - on-screen text that contradicts the approved copy;
 - something the description says must be on screen is nowhere to be seen in any frame, or is drawn so that it cannot be recognised: its main subject, a title it asks for, a shape it says must close or connect, the colours it names (for example lines that should each have their own colour are all grey);
+- the voice-over at a frame (listed after the image) is about something new, yet nothing in that frame shows it: the picture is still on the previous sentence, or the thing being named is neither drawn nor written (the very first second of a sentence may lag);
 - the content is squeezed into a small part of the frame while about half of the frame or more stays empty in most frames;
 - explanatory text so small that it could not be read on a phone.
 Taste, pacing and small alignment are not defects.
@@ -79,7 +80,7 @@ Reply with exactly OK if there is none. Otherwise reply with at most 4 lines, th
 export async function reviewSheet(seg, png, signal) {
   const copy = Object.entries(seg.copy || {}).filter(([, v]) => String(v).trim()).map(([k, v]) => `${k}: ${v}`).join('; ') || '(none)'
   const said = (seg.sentences || []).join(' / ') || '(no voice-over)'
-  const about = `Segment title: ${seg.title || seg.id}\nWhat it should show, in order: ${seg.description || '(not given)'}\nOn-screen copy the user approved: ${copy}\nVoice-over, in order: ${said}${seg.direction ? `\nThe film's look: ${seg.direction}` : ''}`
+  const about = `Segment title: ${seg.title || seg.id}\nWhat it should show, in order: ${seg.description || '(not given)'}\nOn-screen copy the user approved: ${copy}\nVoice-over, in order: ${said}${seg.direction ? `\nThe film's look: ${seg.direction}` : ''}${seg.frames?.length ? `\nWhat the voice-over is saying at each frame: ${seg.frames.map(f => `frame ${f.n} (${f.sec}s) ${f.saying ? `"${f.saying}"` : '(silence)'}`).join('; ')}` : ''}`
   // 回答最多 3 行，但思考也算输出：上限给宽一点，不然毛病说到一半被截断（网站实测过）
   const messages = [userMessage([{ type: 'text', text: REVIEW_RULES }, await imageBlock(png), { type: 'text', text: about }])]
   const ask = light => chat({ system: 'You review contact sheets of short-film segments.', messages, maxTokens: 16000, light, signal })

@@ -319,7 +319,13 @@ export async function makeSegmentSession(o) {
   const logDir = join(proj, '.log')
   mkdirSync(logDir, { recursive: true })
   const lines = (narration?.sentences || []).filter(x => x.segment === seg.id)
-  const scene = { ...(work.plan.scenes.find(s => s.id === seg.id) || seg), direction: work.plan.direction || '' }
+  // 检查图上每一帧是这一段的第几秒、这时口播在念哪一句：看图的人才判断得了「话讲到了、画面没跟上」
+  const sayingAt = sec => lines.find(x => sec >= x.start - seg.start / fps && sec <= x.end - seg.start / fps + 0.25)?.text || ''
+  const scene = {
+    ...(work.plan.scenes.find(s => s.id === seg.id) || seg),
+    direction: work.plan.direction || '',
+    frames: sheetFrames(seg.frames, fps).map((n, i) => ({ n: i + 1, sec: Math.round((n / fps) * 10) / 10, saying: sayingAt(n / fps) })),
+  }
   const seeImages = await canSeeImages(signal)
   // 网站是检查图、画面变化各只查一次（Opus 改完很少改坏）。小模型被退回后常把别处改坏、或者改了这个漏了那个：
   // V4.1 Flash 实测，查两次以后的第三版不再查，带着整帧空白、切边的字、没画的图形出了片。
