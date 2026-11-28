@@ -146,6 +146,8 @@ export async function imageBlock(data, mediaType = 'image/png') {
   return { type: 'image', attachment: ref }
 }
 
+let effortsLogged = false
+
 export const userMessage = content => ({ role: 'user', content: typeof content === 'string' ? [{ type: 'text', text: content }] : content })
 
 export const toolResult = (callId, text, isError = false) => ({
@@ -162,7 +164,14 @@ export async function chat({ system, messages, tools, maxTokens = 32000, signal,
   if (!llm || !info) throw new Error('DeepSeek Harness 里还没有可用的模型')
   const call = await llm.prepareCall({ provider: info.provider, model: info.model, maxTokens }, signal, (controls, model) => {
     const efforts = model?.reasoning?.efforts || []
-    const effort = light === true ? efforts[0]?.id : light === 'mid' ? efforts[Math.floor((efforts.length - 1) / 2)]?.id : undefined
+    if (!effortsLogged) {
+      effortsLogged = true
+      console.error(`[lovideo] ${info.model} 的推理档位：${efforts.map(e => e.id).join(' / ') || '（没有）'}`)
+    }
+    // true 最低一档；'mid' 中间一档；'high' 第二高的一档（DeepSeek 是「高」，三档的模型就是中间那档）
+    const effort = light === true ? efforts[0]?.id
+      : light === 'mid' ? efforts[Math.floor((efforts.length - 1) / 2)]?.id
+        : light === 'high' ? efforts[Math.max(0, efforts.length - 2)]?.id : undefined
     return effort === undefined ? controls : { ...controls, reasoningEffort: effort }
   })
   const blocks = []

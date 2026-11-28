@@ -13,8 +13,8 @@ import { fill, renderCommand, renderPage } from './render.js'
 import { motionGray, motionSteps, reviewReport, reviewSheet, sheetFrames, sheetFromImages, sheetFromVideo, stillReport, stillSentences } from './quality.js'
 
 // 一个会话最多调用几次工具（防止无限循环）、最多渲染几次；一段最多开几个会话
-const TOOL_CALL_LIMIT = 12
-const SEGMENT_RENDERS = 5
+const TOOL_CALL_LIMIT = 16
+const SEGMENT_RENDERS = 8
 const SESSIONS = 2
 // 草稿只贴源文件内容；数据文件只列路径
 const DRAFT_EXT = /\.(js|mjs|ts|tsx|jsx|html|css|md|txt|py|svg|ya?ml)$/i
@@ -24,6 +24,9 @@ const OUTPUT_TAIL = 4000
 
 const WORK = '/work'
 const PROJ = '/work/proj'
+
+// 写画面用哪一档推理：'mid' 或 'high'（见 llm.js 的 chat）。环境变量只为对比实验用
+const SEGMENT_EFFORT = process.env.LOVIDEO_SEGMENT_EFFORT === 'high' ? 'high' : 'mid'
 
 const SYSTEM = 'You make one segment of a short film. The first message holds the task, the style Skill and your segment brief; follow it.'
 
@@ -318,19 +321,16 @@ export async function makeSegmentSession(o) {
   const lines = (narration?.sentences || []).filter(x => x.segment === seg.id)
   const scene = { ...(work.plan.scenes.find(s => s.id === seg.id) || seg), direction: work.plan.direction || '' }
   const seeImages = await canSeeImages(signal)
-  // 检查图和画面变化各最多退回两次。网站各只查一次（Opus 改完很少改坏）；小模型被退回后常把别处改坏：
-  // V4.1 Flash 实测一段被「画面不动」退回后改成了前 10 秒空白纸面，第二次不查就直接出片了。
-  // 第二次看检查图只在上次看过之后又被这两道检查退回过（画面确实改了）时才看，看的是渲染好的视频。
-  const left = { review: seeImages ? 2 : 0, motion: lines.length ? 2 : 0 }
-  let reviewed = false
-  let changedSinceReview = false
+  // 网站是检查图、画面变化各只查一次（Opus 改完很少改坏）。小模型被退回后常把别处改坏、或者改了这个漏了那个：
+  // V4.1 Flash 实测，查两次以后的第三版不再查，带着整帧空白、切边的字、没画的图形出了片。
+  // 所以页面风格每次完整渲染前都先看检查图（只画那几帧，便宜），看到通过为止，最多 4 次；画面变化最多退回两次。
+  const left = { review: seeImages ? 4 : 0, motion: lines.length ? 2 : 0 }
+  let needReview = true
   let attempts = seg.attempts || 0
   let last = null
 
   const review = async sheet => {
     left.review--
-    reviewed = true
-    changedSinceReview = false
     try {
       return await reviewSheet(scene, sheet, signal)
     } catch (e) {
@@ -345,15 +345,13 @@ export async function makeSegmentSession(o) {
   /** draw 之后：渲染、检查、交段 */
   const submit = async () => {
     const picked = sheetFrames(seg.frames, fps)
-    const rejectReview = notes => {
-      changedSinceReview = true
-      return { ok: false, text: reviewReport(seg.id, picked.map(n => n + 1), notes) }
-    }
-    if (left.review > 0 && !reviewed && spec.page) {
+    const rejectReview = notes => ({ ok: false, text: reviewReport(seg.id, picked.map(n => n + 1), notes) })
+    if (left.review > 0 && needReview && spec.page) {
       await update({ state: 'check', error: null })
       const shots = await renderPage({ origin: site.origin, entry: fill(spec.page, vars), film, pick: picked, signal })
       const notes = await review(await sheetFromImages(shots, signal))
       if (notes) return rejectReview(notes)
+      needReview = false
     }
     await update({ state: 'render', rendered: 0 })
     let lastTick = 0
@@ -372,7 +370,7 @@ export async function makeSegmentSession(o) {
         const still = stillSentences(motionSteps(gray, frameBytes), lines, seg.start / fps)
         if (still.length) {
           left.motion--
-          changedSinceReview = true
+          needReview = true
           rmSync(out, { force: true })
           return { ok: false, text: stillReport(seg.id, still) }
         }
@@ -381,14 +379,15 @@ export async function makeSegmentSession(o) {
         await log({ note: `画面变化没量成，照常交段：${e.message}`.slice(0, 300) })
       }
     }
-    // 段命令渲染的风格渲染完才看得到画面；页面风格在被退回、画面改过之后再看一次渲染好的视频
-    if (left.review > 0 && (!reviewed || changedSinceReview)) {
+    // 段命令渲染的风格渲染完才看得到画面
+    if (left.review > 0 && needReview && !spec.page) {
       await update({ state: 'check' })
       const notes = await review(await sheetFromVideo(out, picked, signal))
       if (notes) {
         rmSync(out, { force: true })
         return rejectReview(notes)
       }
+      needReview = false
     }
     await update({ state: 'done', rendered: seg.frames, file: `segs/${seg.id}.mp4`, poster: `segs/${seg.id}.jpg`, error: null })
     return { ok: true, text: `Segment ${seg.id} is submitted.` }
@@ -416,7 +415,7 @@ export async function makeSegmentSession(o) {
       await update({ state: 'draw', attempts, error: null })
       let reply
       try {
-        reply = await chat({ system: SYSTEM, messages, tools: [DRAW, READ], maxTokens: 64000, light: 'mid', signal })
+        reply = await chat({ system: SYSTEM, messages, tools: [DRAW, READ], maxTokens: 64000, light: SEGMENT_EFFORT, signal })
       } catch (e) {
         if (signal.aborted) throw paused()
         last = `模型调用失败：${e.message}`

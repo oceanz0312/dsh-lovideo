@@ -186,7 +186,7 @@ test('交段前看检查图：有毛病不渲染，毛病交回同一个会话�
   }
   await closeBrowser()
   assert.equal(w.status, 'done', `没做完：${w.job?.error} ${JSON.stringify(w.job.segments.map(s => s.history))}`)
-  assert.equal(seen.sheets, 2, '被退回、画面改过以后，渲染好的视频再看一次（最多两次）')
+  assert.equal(seen.sheets, 2, '被退回以后，改过的画面在完整渲染前再看一次，通过了才渲染')
   assert.match(seen.toolResults[0], /reviewer looked at a contact sheet/)
   assert.match(seen.toolResults[0], /cut off by the right edge/)
   assert.equal(w.job.segments[0].attempts, 2)

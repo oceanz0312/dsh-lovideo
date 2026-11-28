@@ -94,7 +94,7 @@ export async function reviewSheet(seg, png, signal) {
 
 /** 交回制作会话的话：检查图里看到的毛病 */
 export function reviewReport(segId, picked, notes) {
-  return `${segId} is not submitted yet: a reviewer looked at a contact sheet of it (segment frames ${picked.join(', ')}, left to right, top to bottom; frame 1 is the first of them) and found these defects:\n${notes}\nFix only these, with one draw call (edits to the current files), and leave everything that was fine as it is. The next draw renders the whole segment.`
+  return `${segId} is not submitted yet: a reviewer looked at a contact sheet of it (segment frames ${picked.join(', ')}, left to right, top to bottom; frame 1 is the first of them) and found these defects:\n${notes}\nFix all of these with one draw call (edits to the current files), and leave everything that was fine as it is. The sheet is looked at again before the segment is rendered.`
 }
 
 /* ---------- 画面有没有跟着旁白动 ---------- */
