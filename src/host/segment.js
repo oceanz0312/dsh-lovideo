@@ -408,6 +408,7 @@ export async function makeSegmentSession(o) {
     let nudged = 0
     let lastWritten = null
     let badJson = 0
+    let netErrors = 0
     let copyChecks = 0
     while (calls < TOOL_CALL_LIMIT && renders < SEGMENT_RENDERS) {
       if (signal.aborted) throw paused()
@@ -423,6 +424,14 @@ export async function makeSegmentSession(o) {
         // 小模型偶尔在工具参数里写出坏的 JSON，整次调用报错（V4.1 Flash 一段里出现过 3 次）：
         // 这不是会话坏了，原地再要一次；连着两次才换新会话
         if (/invalid JSON/i.test(e.message) && badJson++ < 2) continue
+        // 网络抖动、接口限流或过载：等一会儿原地再试，不算这个会话坏了（一次连接失败就放弃，整部片子会跟着失败）
+        if (/transport|network|fetch failed|timed? ?out|ECONN|ETIMEDOUT|EAI_AGAIN|socket|overload|rate.?limit|\b(429|500|502|503|504|529)\b/i.test(e.message) && netErrors++ < 4) {
+          await new Promise((ok, no) => {
+            const t = setTimeout(ok, 5000 * netErrors)
+            signal.addEventListener('abort', () => (clearTimeout(t), no(paused())), { once: true })
+          })
+          continue
+        }
         break
       } finally {
         await countCall()
