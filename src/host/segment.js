@@ -25,8 +25,10 @@ const OUTPUT_TAIL = 4000
 const WORK = '/work'
 const PROJ = '/work/proj'
 
-// 写画面用哪一档推理：'mid' 或 'high'（见 llm.js 的 chat）。环境变量只为对比实验用
-const SEGMENT_EFFORT = process.env.LOVIDEO_SEGMENT_EFFORT === 'high' ? 'high' : 'mid'
+// 写画面用第二高的一档推理（见 llm.js 的 chat）：DeepSeek 的档位是 关/低/高/最高，以前取「中间」落在「低」上。
+// V4.1 Flash 对照：同样的分镜要求，「低」档一部改了 81 次调用仍没通过检查，「高」档 24 次做成；另两部调用也更少、
+// 画面评分不降。三档的模型（低/中/高）第二高就是中间那档，和以前一样。环境变量 LOVIDEO_SEGMENT_EFFORT=mid 可以切回去对比
+const SEGMENT_EFFORT = process.env.LOVIDEO_SEGMENT_EFFORT === 'mid' ? 'mid' : 'high'
 
 const SYSTEM = 'You make one segment of a short film. The first message holds the task, the style Skill and your segment brief; follow it.'
 
