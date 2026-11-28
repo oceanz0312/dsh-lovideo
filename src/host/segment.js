@@ -95,7 +95,7 @@ function productionContext({ work, segments, seg, fps, size, narration, styleSlu
   const lines = (narration?.sentences || []).filter(x => x.segment === seg.id)
   const total = segments.reduce((n, s) => n + s.frames, 0)
   const params = { aspect: work.aspect, fps, durationSec: r3(total / fps), subtitles: work.subtitles?.enabled !== false }
-  if (work.plan.direction) params.style = work.plan.direction
+  if (work.plan.direction) params.style = { direction: work.plan.direction }
   return {
     confirmed: {
       inputs: (work.plan.inputs || []).map((x, i) => ({ key: x.key || `k${i + 1}`, label: x.label || '', value: x.value })),

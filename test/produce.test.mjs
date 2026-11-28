@@ -44,7 +44,7 @@ test('确认分镜后在本机做出成片', { timeout: 300_000 }, async () => {
   importMineFromDir('style-test', STYLE, { name: '测试风格' })
   const work = createWork({
     title: '测试片', style: { slug: 'style-test', name: '测试风格', source: 'mine' }, aspect: '16:9',
-    plan: { revision: 1, scenes: [
+    plan: { revision: 1, direction: '深色底、一个黄色圆和白色标题', scenes: [
       { id: 'shot-1', title: '开场', description: '一张纸片弹进来', narration: '月底一翻钱包，钱都花哪了？', seconds: 3 },
       { id: 'shot-2', title: '结尾', description: '纸片飞走', narration: '拍一下小票，就记好了。', seconds: 3 },
     ] },
@@ -58,6 +58,10 @@ test('确认分镜后在本机做出成片', { timeout: 300_000 }, async () => {
   }
   assert.equal(w.status, 'done', `制作没完成：${w.job?.error} ${JSON.stringify(w.job?.segments?.map(s => [s.state, s.error]))}`)
   assert.ok(existsSync(join(process.env.LOVIDEO_DATA_DIR, 'works', work.id, 'film', 'final.mp4')))
+  // 给风格包的 job.json：params.style 必须是对象（风格的准备脚本会遍历它），整片画面设定放在里面
+  const job = JSON.parse(readFileSync(join(process.env.LOVIDEO_DATA_DIR, 'works', work.id, 'job.json'), 'utf8'))
+  assert.deepEqual(job.confirmed.params.style, { direction: '深色底、一个黄色圆和白色标题' })
+  assert.deepEqual(job.narration, { path: 'narration.json' })
   assert.ok(w.film.duration > 5, `成片时长 ${w.film.duration}`)
   assert.equal(w.timeline.tracks.find(t => t.type === 'subtitle').clips.length, 2)
   console.log('film', w.film, 'workdir', join(process.env.LOVIDEO_DATA_DIR, 'works', work.id))

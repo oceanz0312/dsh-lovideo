@@ -81,14 +81,11 @@ export async function reviewSheet(seg, png, signal) {
   const said = (seg.sentences || []).join(' / ') || '(no voice-over)'
   const about = `Segment title: ${seg.title || seg.id}\nWhat it should show, in order: ${seg.description || '(not given)'}\nOn-screen copy the user approved: ${copy}\nVoice-over, in order: ${said}${seg.direction ? `\nThe film's look: ${seg.direction}` : ''}`
   // 回答最多 3 行，但思考也算输出：上限给宽一点，不然毛病说到一半被截断（网站实测过）
-  const r = await chat({
-    system: 'You review contact sheets of short-film segments.',
-    messages: [userMessage([{ type: 'text', text: REVIEW_RULES }, await imageBlock(png), { type: 'text', text: about }])],
-    maxTokens: 6000,
-    // 中间档推理：最低一档（DeepSeek 是不思考）只会说 OK
-    light: 'mid',
-    signal,
-  })
+  const messages = [userMessage([{ type: 'text', text: REVIEW_RULES }, await imageBlock(png), { type: 'text', text: about }])]
+  const ask = light => chat({ system: 'You review contact sheets of short-film segments.', messages, maxTokens: 16000, light, signal })
+  // 中间档推理：最低一档（DeepSeek 是不思考）只会说 OK。中间档偶尔只想不答（回答是空的），这时用最低档再问一次
+  let r = await ask('mid')
+  if (!r.text.trim()) r = await ask(true)
   const lines = r.text.split('\n').map(l => l.trim()).filter(Boolean)
   if (!lines.length) throw new Error('看检查图没有回答')
   if (lines[0].replace(/\.$/, '').toUpperCase() === 'OK') return ''

@@ -422,7 +422,11 @@ export function narrationText(scene) {
   return (Array.isArray(n) ? n.join('') : String(n || '')).trim()
 }
 
-/** 和网站沙箱同格式的 job.json（风格包的 setup.py 读它；有口播时它再读旁边的 narration.json） */
+/**
+ * 和网站沙箱同格式的 job.json（风格包的 setup.py 读它；有口播时它再读旁边的 narration.json）。
+ * params.style 是对象（网站是用户的风格偏好，键值对）：风格的准备脚本会遍历它找配色等偏好，
+ * 写成字符串脚本直接报错、草稿出不来（2026-11-29 踩过：装饰艺术风格的 setup.py）。
+ */
 function writeJobJson(work, fps, size, hasNarration) {
   const segs = segmentsOf(work)
   const scenes = new Map(work.plan.scenes.map(s => [s.id, s]))
@@ -435,7 +439,7 @@ function writeJobJson(work, fps, size, hasNarration) {
     confirmed: {
       inputs: (work.plan.inputs || []).map((x, i) => ({ key: x.key || `k${i + 1}`, label: x.label || '', value: x.value })),
       audio: null,
-      params: { aspect: work.aspect, durationSec: segs.reduce((n, s) => n + s.frames, 0) / fps, fps, width: size.width, height: size.height, subtitles: true, ...(work.plan.direction ? { style: work.plan.direction } : {}) },
+      params: { aspect: work.aspect, durationSec: segs.reduce((n, s) => n + s.frames, 0) / fps, fps, width: size.width, height: size.height, subtitles: true, ...(work.plan.direction ? { style: { direction: work.plan.direction } } : {}) },
     },
     narration: hasNarration ? { path: 'narration.json' } : null,
     segments: segs.map(s => {
