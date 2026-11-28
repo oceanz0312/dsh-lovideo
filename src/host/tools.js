@@ -401,13 +401,13 @@ const plan = tool({
   name: 'lovideo_plan',
   description: '出分镜或改分镜（每次都给完整的分镜）。先把用户给的事实列进 facts，再排镜头，每条事实都要落到某一镜的口播或屏幕文字里。镜头少而长：大约每 15 到 25 秒一镜，一镜里按口播顺序装好几个画面变化，不要给单独一个节拍或标题卡开一镜。分镜以卡片展示给用户，卡片上有「确认开拍」按钮，卡片自己会请用户审阅，调用后这一轮就结束，不要再问要不要开拍。只在用户确认（点按钮或明确说开拍）后才调用 lovideo_produce；改分镜就带上 work_id 再调用一次本工具。成片已经做好后，用户只想改某几镜（字幕、口播、重画、裁短、调顺序）时不要用本工具，用 lovideo_revise；改分镜后重新开拍时，没改动的镜头会自动沿用。',
   parameters: {
-    type: 'object', additionalProperties: false, required: ['title', 'style', 'duration', 'scenes', 'voice', 'music', 'subtitles'],
+    type: 'object', additionalProperties: false, required: ['title', 'style', 'aspect', 'duration', 'scenes', 'voice', 'music', 'subtitles'],
     properties: {
       work_id: { type: 'string', description: '改已有作品的分镜时填；新片子不填' },
       title: { type: 'string', description: '片名' },
       style: { type: 'string', description: '风格 slug（来自 lovideo_styles）' },
-      aspect: { type: 'string', enum: Object.keys(ASPECTS), description: '画幅。新片默认用风格的第一个画幅；改分镜时不填就沿用原来的' },
-      duration: { type: 'integer', minimum: FILM_DURATIONS[0], maximum: FILM_DURATIONS.at(-1), description: `目标片长（秒），${FILM_DURATIONS[0]} 到 ${FILM_DURATIONS.at(-1)}。用户在输入框选了片长就填那个秒数；用户在对话里说了就取 ${FILM_DURATIONS.join('、')} 里最近的一档；都没说就 ${DEFAULT_DURATION}。这是目标不是指标：素材撑不满就做短一点，不要凑；镜头数不超过「片长 ÷ ${MIN_SHOT_SEC}」` },
+      aspect: { type: 'string', enum: Object.keys(ASPECTS), description: '画幅，必填：16:9 横版、9:16 竖版、3:4 竖版。用户这条消息里写了「竖版」「横版」或比例，就照用户写的（只说「竖版」是 9:16）；没写就用输入框里选的；都没有再用风格的第一个画幅。改分镜时照原来的填。只能填这个风格支持的画幅' },
+      duration: { type: 'integer', minimum: FILM_DURATIONS[0], maximum: FILM_DURATIONS.at(-1), description: `目标片长（秒），${FILM_DURATIONS[0]} 到 ${FILM_DURATIONS.at(-1)}。用户这条消息里写了片长（「30 秒」「一分钟」）就照用户写的，取 ${FILM_DURATIONS.join('、')} 里最近的一档；没写就用输入框里选的秒数；都没有就 ${DEFAULT_DURATION}。这是目标不是指标：素材撑不满就做短一点，不要凑；镜头数不超过「片长 ÷ ${MIN_SHOT_SEC}」` },
       subtitles: { type: 'boolean', description: '要不要字幕（字幕就是口播原文）。有配音时一般要；用户说不要就 false' },
       voice: {
         type: 'object', additionalProperties: false, required: ['use', 'why'],

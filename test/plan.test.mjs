@@ -22,7 +22,7 @@ const plan = TOOLS.find(t => t.name === 'lovideo_plan')
 const LINE = ['天宫空间站由天和核心舱、问天实验舱和梦天实验舱组成，三个舱拼成一个 T 字。', '总重约六十八吨，航天员可以在三个舱之间来回走动。']
 const scene = (n, narration = LINE) => ({ title: `第${n}镜`, description: '画面', narration, seconds: 15 })
 const args = extra => ({
-  title: '测试', style: 'style-test', duration: 30, subtitles: true,
+  title: '测试', style: 'style-test', aspect: '16:9', duration: 30, subtitles: true,
   voice: { use: true, why: '讲解片' }, music: { use: true, brief: '轻快钢琴', prompt: 'light piano' },
   scenes: [scene(1), scene(2)], ...extra,
 })

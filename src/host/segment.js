@@ -374,6 +374,7 @@ export async function makeSegmentSession(o) {
     let renders = 0
     let nudged = 0
     let lastWritten = null
+    let badJson = 0
     while (calls < TOOL_CALL_LIMIT && renders < SEGMENT_RENDERS) {
       if (signal.aborted) throw paused()
       attempts++
@@ -385,6 +386,9 @@ export async function makeSegmentSession(o) {
         if (signal.aborted) throw paused()
         last = `模型调用失败：${e.message}`
         await log({ attempt: attempts, error: last.slice(0, 400) })
+        // 小模型偶尔在工具参数里写出坏的 JSON，整次调用报错（V4.1 Flash 一段里出现过 3 次）：
+        // 这不是会话坏了，原地再要一次；连着两次才换新会话
+        if (/invalid JSON/i.test(e.message) && badJson++ < 2) continue
         break
       } finally {
         await countCall()

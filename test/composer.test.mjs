@@ -41,7 +41,10 @@ test('不指定风格：交给导演推荐，导演收到的说明里要它先�
   setBrief('session-auto', { slug: null, name: null, aspect: '16:9', duration: 60 })
   const user = { id: 'u0', role: 'user', content: [{ type: 'text', text: '讲讲月亮' }], source: { kind: 'user' } }
   const r = await handlers['agent/pre-step']({ agent: { id: 'session-auto' }, messages: [user], step: 1 }, async () => ({ kind: 'enter', messages: [user] }))
-  assert.match(r.messages[1].content[0].text, /没有指定风格.*16:9.*60 秒.*lovideo_styles/)
+  const text = r.messages[1].content[0].text
+  assert.match(text, /没有在输入框里选风格.*16:9.*60 秒.*lovideo_styles/)
+  // 输入框的画幅、片长可能只是沿用上次的：用户这句话里写明了就以这句话为准
+  assert.match(text, /用户这条消息里如果自己写明了画幅.*或片长.*以用户写的为准/)
 })
 
 test('存开局条件：按会话存，同时记成下次的默认值；传 null 清掉', () => {
