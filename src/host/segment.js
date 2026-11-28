@@ -329,17 +329,25 @@ export async function makeSegmentSession(o) {
   let attempts = seg.attempts || 0
   let last = null
 
+  /**
+   * 看一次检查图。接口连接失败不等于画面没问题：等一会儿再看，最多 3 次；
+   * 还是看不了才跳过，而且不算看过（下一次渲染前接着看）。返回毛病（空串是没毛病），看不了返回 null
+   */
   const review = async sheet => {
-    left.review--
-    try {
-      return await reviewSheet(scene, sheet, signal)
-    } catch (e) {
-      if (signal.aborted) throw paused()
-      await log({ note: `看检查图没成功，跳过这一步：${e.message}`.slice(0, 300) })
-      return ''
-    } finally {
-      await countCall()
+    for (let k = 0; k < 3; k++) {
+      try {
+        const notes = await reviewSheet(scene, sheet, signal)
+        left.review--
+        return notes
+      } catch (e) {
+        if (signal.aborted) throw paused()
+        await log({ note: `看检查图没成功（第 ${k + 1} 次）：${e.message}`.slice(0, 300) })
+        await new Promise(ok => setTimeout(ok, 6000 * (k + 1)))
+      } finally {
+        await countCall()
+      }
     }
+    return null
   }
 
   /** draw 之后：渲染、检查、交段 */
@@ -351,7 +359,7 @@ export async function makeSegmentSession(o) {
       const shots = await renderPage({ origin: site.origin, entry: fill(spec.page, vars), film, pick: picked, signal })
       const notes = await review(await sheetFromImages(shots, signal))
       if (notes) return rejectReview(notes)
-      needReview = false
+      if (notes === '') needReview = false
     }
     await update({ state: 'render', rendered: 0 })
     let lastTick = 0
@@ -387,7 +395,7 @@ export async function makeSegmentSession(o) {
         rmSync(out, { force: true })
         return rejectReview(notes)
       }
-      needReview = false
+      if (notes === '') needReview = false
     }
     await update({ state: 'done', rendered: seg.frames, file: `segs/${seg.id}.mp4`, poster: `segs/${seg.id}.jpg`, error: null })
     return { ok: true, text: `Segment ${seg.id} is submitted.` }
