@@ -256,17 +256,38 @@ async function run_(id, ctl) {
         log: entry => updateWork(id, w => (((w.job.segments.find(x => x.id === seg.id) || {}).history ||= []).push(entry), w)),
         countCall: () => updateWork(id, w => ((w.job.modelCalls = (w.job.modelCalls || 0) + 1), w)),
       })
-      // 各镜分开画，不给参照就各画各的（V4.1 Flash 实测：同一张地铁图四镜画成四张不同的图，两镜配色都不一样）。
-      // 所以先做好一镜，其余的拿它的画面代码做参照，再一起并行做；已经有做好的镜头（续做、重画）就直接用最靠前的那一镜。
+      // 多镜时先做好第 1 镜作为后面镜头的风格参照，避免各镜画风/配色脱节。
+      // 但若只有 2 镜，且并行度 >= 2，第 1 镜的「准备完第一版代码」到「完整渲染完」之间要等 1~2 分钟渲染，
+      // 这里只要第 1 镜进入渲染阶段（说明代码已写好并过完看图检查），后面的镜头就可以立刻拿它的代码并行开画，
+      // 不必干等第 1 镜渲染编码和动作检测全部跑完。
       const madeBefore = () => segmentsOf(requireWork(id)).find(s => s.state === 'done' && s.file)
       let rest = pending
       if (!madeBefore() && pending.length > 1) {
-        await make(pending[0], null)
+        let releaseRef
+        const refReady = new Promise(ok => (releaseRef = ok))
+        const firstTask = makeSegmentSession({
+          work, seg: pending[0], segments, style, spec, size, fps, proj, site, signal, workDir: workDir(id), narration, shared, agents, redraw, reference: null,
+          update: patch => {
+            if (patch.state === 'render' || patch.state === 'done' || patch.state === 'failed') releaseRef?.()
+            return setSegment(id, pending[0].id, patch)
+          },
+          log: entry => updateWork(id, w => (((w.job.segments.find(x => x.id === pending[0].id) || {}).history ||= []).push(entry), w)),
+          countCall: () => updateWork(id, w => ((w.job.modelCalls = (w.job.modelCalls || 0) + 1), w)),
+        }).finally(() => releaseRef?.())
+        await refReady
+        if (signal.aborted) {
+          await firstTask.catch(() => {})
+          throw abortError()
+        }
+        const ref = referenceOf(proj, pending[0].id)
         rest = pending.slice(1)
+        const restTask = pool(rest, agents, seg => make(seg, ref && ref.id !== seg.id ? ref : null))
+        await Promise.all([firstTask, restTask])
+      } else {
+        const lead = madeBefore()
+        const reference = lead ? referenceOf(proj, lead.id) : null
+        await pool(rest, agents, seg => make(seg, reference && reference.id !== seg.id ? reference : null))
       }
-      const lead = madeBefore()
-      const reference = lead ? referenceOf(proj, lead.id) : null
-      await pool(rest, agents, seg => make(seg, reference && reference.id !== seg.id ? reference : null))
     } finally {
       site.server.closeAllConnections?.()
       site.server.close()

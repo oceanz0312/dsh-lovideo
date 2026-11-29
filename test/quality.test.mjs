@@ -133,7 +133,7 @@ test('平台围栏：写死横版尺寸的页面在竖版里判失败，铺满�
   }
 })
 
-test('交段前看检查图：有毛病不渲染，毛病交回同一个会话；改完渲染出来再看一次，没毛病才交段', { timeout: 300_000 }, async () => {
+test('交段前看检查图：有毛病不渲染，毛病交回同一个会话；改完直接渲染出片（只返工一次）', { timeout: 300_000 }, async () => {
   const { importMineFromDir } = await import('../src/host/styles.js')
   const { createWork, getWork } = await import('../src/host/works.js')
   const { startProduction } = await import('../src/host/produce.js')
@@ -186,7 +186,7 @@ test('交段前看检查图：有毛病不渲染，毛病交回同一个会话�
   }
   await closeBrowser()
   assert.equal(w.status, 'done', `没做完：${w.job?.error} ${JSON.stringify(w.job.segments.map(s => s.history))}`)
-  assert.equal(seen.sheets, 2, '被退回以后，改过的画面在完整渲染前再看一次，通过了才渲染')
+  assert.equal(seen.sheets, 1, '检查图最多看 1 次：有毛病退回改完后直接完整渲染，不再反复看图拉长耗时')
   assert.match(seen.toolResults[0], /reviewer looked at a contact sheet/)
   assert.match(seen.toolResults[0], /cut off by the right edge/)
   assert.equal(w.job.segments[0].attempts, 2)

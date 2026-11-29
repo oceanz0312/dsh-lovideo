@@ -13,8 +13,8 @@ import { fill, renderCommand, renderPage } from './render.js'
 import { motionGray, motionSteps, reviewReport, reviewSheet, sheetFrames, sheetFromImages, sheetFromVideo, stillReport, stillSentences } from './quality.js'
 
 // 一个会话最多调用几次工具（防止无限循环）、最多渲染几次；一段最多开几个会话
-const TOOL_CALL_LIMIT = 16
-const SEGMENT_RENDERS = 8
+const TOOL_CALL_LIMIT = 10
+const SEGMENT_RENDERS = 4
 const SESSIONS = 2
 // 草稿只贴源文件内容；数据文件只列路径
 const DRAFT_EXT = /\.(js|mjs|ts|tsx|jsx|html|css|md|txt|py|svg|ya?ml)$/i
@@ -25,10 +25,12 @@ const OUTPUT_TAIL = 4000
 const WORK = '/work'
 const PROJ = '/work/proj'
 
-// 写画面用第二高的一档推理（见 llm.js 的 chat）：DeepSeek 的档位是 关/低/高/最高，以前取「中间」落在「低」上。
-// V4.1 Flash 对照：同样的分镜要求，「低」档一部改了 81 次调用仍没通过检查，「高」档 24 次做成；另两部调用也更少、
-// 画面评分不降。三档的模型（低/中/高）第二高就是中间那档，和以前一样。环境变量 LOVIDEO_SEGMENT_EFFORT=mid 可以切回去对比
-const SEGMENT_EFFORT = process.env.LOVIDEO_SEGMENT_EFFORT === 'mid' ? 'mid' : 'high'
+// 写画面和看图检查的推理档位：DeepSeek 的档位是 关/低/高/最高。
+// 返工次数收拢后（看图、画面变化各最多退回 1 次），第一版写画面用高一档推理（保证首版质量，尽量一次过），
+// 返工改画面只修明确列出的问题，用中间档更快。三档模型（低/中/高）的 'high' 和 'mid' 都落在中间档。
+// 环境变量 LOVIDEO_SEGMENT_EFFORT=mid 可强制全程中间档用于对比。
+const FIRST_DRAW_EFFORT = process.env.LOVIDEO_SEGMENT_EFFORT === 'mid' ? 'mid' : 'high'
+const FIX_DRAW_EFFORT = 'mid'
 
 const SYSTEM = 'You make one segment of a short film. The first message holds the task, the style Skill and your segment brief; follow it.'
 
@@ -63,7 +65,7 @@ Segments (the approved storyboard, in order, at ${fps} fps, ${size.width}x${size
 - The production context in your segment brief is freshly prepared for this attempt: complete confirmed.inputs/params (false, 0 and empty strings are real values), the film outline, only your segment's full copy and laid sentence/word times, current submission/remake state, project and Skill. No need to read ${WORK}/job.json or other segments' detailed data. The installed SKILL.md is in full in the <skill_md> block of these instructions: do not read it again; consult the files it references only as needed. Never alter confirmed content or the approved segment count and lengths.
 - The platform runs the Skill's render command from SKILL.md for your segment (with --unit set to it), encodes and submits it; you never run commands. The platform stitches the film (with the voice-over and the subtitles) once every segment is submitted; you do not stitch it.
 - Your tool for making the segment is \`draw\`: in ONE call it writes your files (\`files\`: whole files; \`edits\`: exact replacements) and has the segment rendered, then returns either every error or the submitted segment. \`read\` is only for the rare fact you cannot work without.
-- Before a segment is first drawn in full, the platform may draw only a contact sheet of it (frames spread across the segment) and a reviewer checks that once. If the reviewer finds defects, nothing is rendered or submitted and the defects come back as errors: fix only those with one \`draw\` call. A fix must not break what was fine: the finished render may be checked once more.
+- Before a segment is first drawn in full, the platform may draw only a contact sheet of it (frames spread across the segment) and a reviewer checks that once. If the reviewer finds defects, nothing is rendered or submitted and the defects come back as errors: fix all of them with one \`draw\` call, and the next draw renders the whole segment directly.
 - A page must fill exactly the film's frame (film.width x film.height from ready(film)); a page that draws at a fixed size and overflows or leaves empty bands is refused.
 
 The installed style Skill ${style.slug}: its SKILL.md (${skillDir}/SKILL.md) follows in full. Do not read it again; resolve its relative paths against ${skillDir}. Where it tells you to run its setup, read the draft, write the scene and then render, the platform has already run the setup and put the draft in your message: go straight to one draw call.
@@ -329,10 +331,9 @@ export async function makeSegmentSession(o) {
     frames: sheetFrames(seg.frames, fps).map((n, i) => ({ n: i + 1, sec: Math.round((n / fps) * 10) / 10, saying: sayingAt(n / fps) })),
   }
   const seeImages = await canSeeImages(signal)
-  // 网站是检查图、画面变化各只查一次（Opus 改完很少改坏）。小模型被退回后常把别处改坏、或者改了这个漏了那个：
-  // V4.1 Flash 实测，查两次以后的第三版不再查，带着整帧空白、切边的字、没画的图形出了片。
-  // 所以页面风格每次完整渲染前都先看检查图（只画那几帧，便宜），看到通过为止，最多 4 次；画面变化最多退回两次。
-  const left = { review: seeImages ? 4 : 0, motion: lines.length ? 2 : 0 }
+  // 看图检查、画面变化各最多退回 1 次（收拢返工、控制作耗时；和网站沙箱一致）。
+  // 页面风格在第一次完整渲染前先看检查图（只画 6~9 帧），有问题退回改完直接渲染出片，不再反复看图拉长耗时。
+  const left = { review: seeImages ? 1 : 0, motion: lines.length ? 1 : 0 }
   let needReview = true
   let attempts = seg.attempts || 0
   let last = null
@@ -432,7 +433,9 @@ export async function makeSegmentSession(o) {
       await update({ state: 'draw', attempts, error: null })
       let reply
       try {
-        reply = await chat({ system: SYSTEM, messages, tools: [DRAW, READ], maxTokens: 64000, light: SEGMENT_EFFORT, signal })
+        // 首次写完整画面用 FIRST_DRAW_EFFORT（高一档，提高一次通过率）；后续根据报错/检查图定点修改用 FIX_DRAW_EFFORT（中间档，更快）
+        const effort = attempts === 1 ? FIRST_DRAW_EFFORT : FIX_DRAW_EFFORT
+        reply = await chat({ system: SYSTEM, messages, tools: [DRAW, READ], maxTokens: 64000, light: effort, signal })
       } catch (e) {
         if (signal.aborted) throw paused()
         last = `模型调用失败：${e.message}`
@@ -484,8 +487,8 @@ export async function makeSegmentSession(o) {
           }
           if (call.name !== 'draw') throw new Error(`no tool named ${call.name}; use draw or read`)
           lastWritten = applyDraw(args, place, lastWritten || onlySource(proj, seg.id)) || lastWritten
-          // 导演要求的屏幕文字少了：不渲染，直接退回（最多拦两次，免得卡死在一条写法不同的字上）
-          const dropped = copyChecks < 2 ? missingCopy(proj, seg.id, scene.copy) : []
+          // 导演要求的屏幕文字少了：不渲染，直接退回（最多拦一次，免得卡死在一条写法不同的字上）
+          const dropped = copyChecks < 1 ? missingCopy(proj, seg.id, scene.copy) : []
           if (dropped.length) {
             copyChecks++
             throw new Error(`These approved on-screen texts are not in your scene: ${dropped.map(x => `"${x}"`).join(', ')}. Show each of them on screen, spelled exactly as given (a text may be split into a label and a number), each long enough to be read. Nothing was rendered`)
