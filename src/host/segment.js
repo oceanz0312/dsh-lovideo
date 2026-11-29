@@ -25,12 +25,10 @@ const OUTPUT_TAIL = 4000
 const WORK = '/work'
 const PROJ = '/work/proj'
 
-// 写画面和看图检查的推理档位：DeepSeek 的档位是 关/低/高/最高。
-// 返工次数收拢后（看图、画面变化各最多退回 1 次），第一版写画面用高一档推理（保证首版质量，尽量一次过），
-// 返工改画面只修明确列出的问题，用中间档更快。三档模型（低/中/高）的 'high' 和 'mid' 都落在中间档。
-// 环境变量 LOVIDEO_SEGMENT_EFFORT=mid 可强制全程中间档用于对比。
-const FIRST_DRAW_EFFORT = process.env.LOVIDEO_SEGMENT_EFFORT === 'mid' ? 'mid' : 'high'
-const FIX_DRAW_EFFORT = 'mid'
+// 写画面的推理档位：DeepSeek 的档位是 关/低/高/最高，'mid' 落到「低」、'high' 落到「高」；
+// 三档模型（低/中/高）两者都落在中间档。实测 DeepSeek Flash 用「高」档单次调用要 5 分钟以上，
+// 改用 'mid' 单次约 2 分钟且首版画质同样过关；环境变量 LOVIDEO_SEGMENT_EFFORT=high 可切回高档对比。
+const SEGMENT_EFFORT = process.env.LOVIDEO_SEGMENT_EFFORT === 'high' ? 'high' : 'mid'
 
 const SYSTEM = 'You make one segment of a short film. The first message holds the task, the style Skill and your segment brief; follow it.'
 
@@ -79,7 +77,7 @@ function segmentNote(segId, agents, resume, size) {
   const W = size.width
   const H = size.height
   return `You make segment ${segId} and nothing else. Every other segment is made at the same time by another agent (${agents} agents at once). Do not make, overwrite or delete another segment or what was written for it: write only inside ${PROJ}/${segId}/.
-How to work: everything you need is in this message (the task, the whole SKILL.md, your segment's data and its prepared draft). Do not explore, do not re-read them, do not keep notes. In your FIRST reply call \`draw\` once with the complete, final scene for the whole segment (every beat of the narration timed on its words). If the render reports errors, fix all of them in one \`draw\` call with \`edits\`. The session ends by itself once the segment is submitted; say nothing more.
+How to work: everything you need is in this message (the task, the whole SKILL.md, your segment's data and its prepared draft). Do not explore, do not re-read them, do not read engine or helper source files before your first draw (only use \`read\` if a draw error says an API is missing), and do not keep notes. In your FIRST reply call \`draw\` once with the complete, final scene for the whole segment (every beat of the narration timed on its words). If the render reports errors, fix all of them in one \`draw\` call with \`edits\`. The session ends by itself once the segment is submitted; say nothing more.
 The picture moves with the voice: give every voice-over sentence its own visible action timed on its words (something enters, moves, transforms, is highlighted, or the camera moves) and keep what is on screen alive between actions; no sentence plays over a still picture, even where the Skill lets a layout hold. The platform measures the rendered segment and sends it back if the picture barely changes while the voice speaks. Text needs time to be read before its shot or the segment ends, so text that belongs to words spoken in the last three seconds comes in before those words, and the words themselves get a motion or a highlight. When the page says a text has too little time, bring it in earlier or shorten it, and check every other text for the same problem before you draw again: the page stops at the first problem it finds. Never fix a problem by deleting an element.
 What gets a segment sent back most often, so get it right the first time (where SKILL.md says otherwise, SKILL.md wins):
 - Components first. Build the segment from the ready-made components and layouts SKILL.md lists (whole layouts, rows, panels, labels); draw with the raw canvas or helpers of your own only for what SKILL.md has no component for. A short scene made of the Skill's components beats a long hand-drawn one.
@@ -433,9 +431,7 @@ export async function makeSegmentSession(o) {
       await update({ state: 'draw', attempts, error: null })
       let reply
       try {
-        // 首次写完整画面用 FIRST_DRAW_EFFORT（高一档，提高一次通过率）；后续根据报错/检查图定点修改用 FIX_DRAW_EFFORT（中间档，更快）
-        const effort = attempts === 1 ? FIRST_DRAW_EFFORT : FIX_DRAW_EFFORT
-        reply = await chat({ system: SYSTEM, messages, tools: [DRAW, READ], maxTokens: 64000, light: effort, signal })
+        reply = await chat({ system: SYSTEM, messages, tools: [DRAW, READ], maxTokens: 64000, light: SEGMENT_EFFORT, signal })
       } catch (e) {
         if (signal.aborted) throw paused()
         last = `模型调用失败：${e.message}`

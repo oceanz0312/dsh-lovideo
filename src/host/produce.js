@@ -256,10 +256,9 @@ async function run_(id, ctl) {
         log: entry => updateWork(id, w => (((w.job.segments.find(x => x.id === seg.id) || {}).history ||= []).push(entry), w)),
         countCall: () => updateWork(id, w => ((w.job.modelCalls = (w.job.modelCalls || 0) + 1), w)),
       })
-      // 多镜时先做好第 1 镜作为后面镜头的风格参照，避免各镜画风/配色脱节。
-      // 但若只有 2 镜，且并行度 >= 2，第 1 镜的「准备完第一版代码」到「完整渲染完」之间要等 1~2 分钟渲染，
-      // 这里只要第 1 镜进入渲染阶段（说明代码已写好并过完看图检查），后面的镜头就可以立刻拿它的代码并行开画，
-      // 不必干等第 1 镜渲染编码和动作检测全部跑完。
+      // 多镜时先让第 1 镜写出首版画面代码作为后面镜头的风格参照，避免各镜画风/配色脱节。
+      // 只要第 1 镜进入看图检查或渲染阶段（说明首版代码已落盘，版式和配色已定），后面的镜头就立刻拿它的代码并行开画，
+      // 把第 1 镜看图检查 + 渲染编码的时间和后续镜头写画面的时间重叠起来。
       const madeBefore = () => segmentsOf(requireWork(id)).find(s => s.state === 'done' && s.file)
       let rest = pending
       if (!madeBefore() && pending.length > 1) {
@@ -268,7 +267,7 @@ async function run_(id, ctl) {
         const firstTask = makeSegmentSession({
           work, seg: pending[0], segments, style, spec, size, fps, proj, site, signal, workDir: workDir(id), narration, shared, agents, redraw, reference: null,
           update: patch => {
-            if (patch.state === 'render' || patch.state === 'done' || patch.state === 'failed') releaseRef?.()
+            if (patch.state === 'check' || patch.state === 'render' || patch.state === 'done' || patch.state === 'failed') releaseRef?.()
             return setSegment(id, pending[0].id, patch)
           },
           log: entry => updateWork(id, w => (((w.job.segments.find(x => x.id === pending[0].id) || {}).history ||= []).push(entry), w)),
