@@ -256,37 +256,10 @@ async function run_(id, ctl) {
         log: entry => updateWork(id, w => (((w.job.segments.find(x => x.id === seg.id) || {}).history ||= []).push(entry), w)),
         countCall: () => updateWork(id, w => ((w.job.modelCalls = (w.job.modelCalls || 0) + 1), w)),
       })
-      // 多镜时先让第 1 镜写出首版画面代码作为后面镜头的风格参照，避免各镜画风/配色脱节。
-      // 只要第 1 镜进入看图检查或渲染阶段（说明首版代码已落盘，版式和配色已定），后面的镜头就立刻拿它的代码并行开画，
-      // 把第 1 镜看图检查 + 渲染编码的时间和后续镜头写画面的时间重叠起来。
-      const madeBefore = () => segmentsOf(requireWork(id)).find(s => s.state === 'done' && s.file)
-      let rest = pending
-      if (!madeBefore() && pending.length > 1) {
-        let releaseRef
-        const refReady = new Promise(ok => (releaseRef = ok))
-        const firstTask = makeSegmentSession({
-          work, seg: pending[0], segments, style, spec, size, fps, proj, site, signal, workDir: workDir(id), narration, shared, agents, redraw, reference: null,
-          update: patch => {
-            if (patch.state === 'check' || patch.state === 'render' || patch.state === 'done' || patch.state === 'failed') releaseRef?.()
-            return setSegment(id, pending[0].id, patch)
-          },
-          log: entry => updateWork(id, w => (((w.job.segments.find(x => x.id === pending[0].id) || {}).history ||= []).push(entry), w)),
-          countCall: () => updateWork(id, w => ((w.job.modelCalls = (w.job.modelCalls || 0) + 1), w)),
-        }).finally(() => releaseRef?.())
-        await refReady
-        if (signal.aborted) {
-          await firstTask.catch(() => {})
-          throw abortError()
-        }
-        const ref = referenceOf(proj, pending[0].id)
-        rest = pending.slice(1)
-        const restTask = pool(rest, agents, seg => make(seg, ref && ref.id !== seg.id ? ref : null))
-        await Promise.all([firstTask, restTask])
-      } else {
-        const lead = madeBefore()
-        const reference = lead ? referenceOf(proj, lead.id) : null
-        await pool(rest, agents, seg => make(seg, reference && reference.id !== seg.id ? reference : null))
-      }
+      // 多镜直接并行开画（与网站沙箱一致，控制总耗时）；若是重画/续拍且已有做好的镜头，仍把已做好的镜头作为风格参照
+      const lead = segmentsOf(requireWork(id)).find(s => s.state === 'done' && s.file)
+      const reference = lead ? referenceOf(proj, lead.id) : null
+      await pool(pending, agents, seg => make(seg, reference && reference.id !== seg.id ? reference : null))
     } finally {
       site.server.closeAllConnections?.()
       site.server.close()
