@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 process.env.LOVIDEO_DATA_DIR = mkdtempSync(join(tmpdir(), 'lovideo-lv-test-'))
-const { BUDGET_SECONDS, DEFAULT_MODEL, chooseModel, estimateSeconds, fit, grade, meetsMinimum, recommend, useModel, voicesFor, MODELS } = await import('../src/host/localvoice.js')
+const { BUDGET_SECONDS, DEFAULT_MODEL, chooseModel, estimateSeconds, fit, grade, meetsMinimum, recommend, useModel, voiceReady, voicesFor, MODELS } = await import('../src/host/localvoice.js')
 const { readSettings, writeSettings } = await import('../src/host/settings.js')
 
 const mac = ramGB => ({ backend: 'mlx', arch: 'arm64', cores: 10, appleSilicon: true, ramGB, gpu: null, freeDiskGB: 200 })
@@ -99,4 +99,17 @@ test('选模型和声音：没选过用默认声音，选了就记住', () => {
   // 不认识的声音回到默认
   useModel('kokoro', { zh: 'nobody' })
   assert.equal(voicesFor('kokoro').zh, 'zm_yunjian')
+})
+
+test('开拍前配音检查：默认离线配音未装时拦截，装好默认模型后放行，低配电脑放行', () => {
+  const empty = { voice: { provider: 'local' }, keys: {}, local: { models: {} } }
+  const blocked = voiceReady(empty, mac(16))
+  assert.equal(blocked.ready, false)
+  assert.equal(blocked.code, 'voice_missing')
+  assert.equal(blocked.model, DEFAULT_MODEL)
+  assert.equal(voiceReady({ ...empty, local: { models: { kokoro: { rtf: 0.1, load: 2 } } } }, mac(16)).ready, true)
+  assert.equal(voiceReady(empty, pc(4, null)).ready, true)
+  assert.equal(voiceReady({ ...empty, voice: { provider: 'system' } }, mac(16)).ready, true)
+  assert.equal(voiceReady({ ...empty, voice: { provider: 'doubao' } }, mac(16)).ready, false)
+  assert.equal(voiceReady({ ...empty, voice: { provider: 'doubao' }, keys: { doubao: 'k' } }, mac(16)).ready, true)
 })

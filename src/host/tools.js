@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { DEFAULT_DURATION, FILM_DURATIONS, MIN_SHOT_SEC, createWork, listWorks, requireWork, updateWork } from './works.js'
-import { estimateSeconds } from './localvoice.js'
+import { estimateSeconds, voiceReady } from './localvoice.js'
 import { listMine, listStyles, resolveStyle } from './styles.js'
 import { SENTENCE_MAX, joinSentences, sentencesOf } from './narration.js'
 import { styleSheets } from './stylesheets.js'
@@ -55,6 +55,28 @@ export function notifyLogin(account, ctx) {
     followup(live || held, `[lovideo 通知] 用户已经登录 lovideo${account?.email ? `（${account.email}）` : ''}，官方风格现在可以用了。请直接继续刚才因为没登录卡住的那一步（比如用同样的参数重新调用 lovideo_plan，或重新开拍），不要再问用户，也不用再调用 lovideo_setup。`)
   }
   loginWaiters.clear()
+}
+
+// 因为还没装离线配音卡住的会话（会话 id → 导演）；装好默认配音模型后通知它们接着做
+const voiceWaiters = new Map()
+function waitVoice(exec) {
+  const agent = exec?.agent
+  if (agent && typeof agent.followup === 'function') voiceWaiters.set(agent.id ?? randomUUID(), agent)
+}
+
+/** 离线配音模型装好：叫醒等着配音就绪的导演 */
+export function notifyVoiceReady(model, ctx) {
+  if (model?.kind !== 'voice') return
+  for (const [sessionId, held] of voiceWaiters) {
+    let live
+    try {
+      live = ctx?.get('agents')?.get(sessionId)
+    } catch {
+      live = undefined
+    }
+    followup(live || held, `[lovideo 通知] 用户已经安装好离线配音模型（${model.name || model.id}），现在可以继续视频制作流程（选风格、出分镜或开拍），不用再调用 lovideo_setup。`)
+  }
+  voiceWaiters.clear()
 }
 
 function followup(agent, msg) {
@@ -169,18 +191,20 @@ const setup = tool({
   async run(_args, exec) {
     const env = runtimeStatus()
     const s = readSettings()
+    const vr = voiceReady(s)
     if (!s.account) waitLogin(exec)
+    if (!vr.ready) waitVoice(exec)
     const m = modelInfo()
     const lines = [
       `模型：${m ? m.label : '没有可用模型'}`,
       `渲染环境：${env.ready ? '已就绪' : `缺 ${[!env.chrome.ok && '浏览器', !env.ffmpeg.ok && 'ffmpeg'].filter(Boolean).join('、')}，需要用户在卡片上点「准备」`}`,
       `lovideo 账号：${s.account ? '已登录（平台风格可用）' : '未登录（用平台风格要先登录，注册即免费；卡片上有登录按钮，用户登录后你会收到通知）'}`,
-      `配音：${VOICE_NAMES[s.voice.provider] || s.voice.provider}`,
+      `配音：${vr.ready ? (VOICE_NAMES[s.voice.provider] || s.voice.provider) : `未就绪（${vr.reason}；卡片上有「安装默认配音」按钮，安装完成后你会收到通知，请先等用户装好再进入制作流程）`}`,
       `配乐：${MUSIC_NAMES_T[s.music.provider] || s.music.provider}`,
-      '（用户想用豆包、ElevenLabs、火山等自己的服务时，按 lovideo-setup 向导带他开通，再用 lovideo_configure 的 ask_keys 让他在卡片里填 Key）',
+      '（用户想切换更大的离线配音模型，或用豆包、ElevenLabs、火山等自己的服务时，随时可在设置里切换，或按 lovideo-setup 向导带他开通）',
       `我的风格：${listMine().filter(x => !x.draft).length} 个`,
     ]
-    return { text: lines.join('\n'), ready: env.ready && Boolean(m), login: Boolean(s.account) }
+    return { text: lines.join('\n'), ready: env.ready && vr.ready && Boolean(m), login: Boolean(s.account), voiceReady: vr.ready }
   },
 })
 

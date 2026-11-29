@@ -19,7 +19,7 @@ import { canSeeImages } from './llm.js'
 import { TAIL, sentencesOf, voiceSegment, writeNarrationJson } from './narration.js'
 import { fill, parseRenderCommand, renderCommand, renderPage, startSite } from './render.js'
 import { ensureFonts, findPython, fontsDir, mediaSeconds, run, runtimeStatus } from './runtime.js'
-import { MODELS, activeModel, chooseModel, estimateSeconds, hardware, meetsMinimum } from './localvoice.js'
+import { MODELS, activeModel, chooseModel, estimateSeconds, hardware, meetsMinimum, voiceReady } from './localvoice.js'
 import { assembleFilm, buildTimeline, syncSwitches } from './assemble.js'
 import { MUSIC_NAMES, generateMusic } from './music.js'
 import { filmLang, voicePickOf, withMusicSource } from './filmsound.js'
@@ -99,6 +99,12 @@ export async function startProduction(id, opts = {}) {
   if (busyElsewhere(work)) throw busyElsewhereError()
   const env = runtimeStatus()
   if (!env.ready) throw Object.assign(new Error('本机渲染环境还没准备好，先在 lovideo 里点「准备渲染环境」'), { status: 409, code: 'runtime_missing' })
+  // 有口播的片子开拍前必须先装好配音模型（或配置好其他配音服务），避免新手直接落到系统机械音
+  const wantsVoice = work.voice?.enabled !== false && work.plan.scenes.some(s => sentencesOf(s).length > 0)
+  if (wantsVoice) {
+    const vr = voiceReady(readSettings())
+    if (!vr.ready) throw Object.assign(new Error(vr.reason), { status: 409, code: 'voice_missing' })
+  }
   const ctl = new AbortController()
   controllers.set(id, ctl)
   const fresh = !work.job || work.job.planRevision !== work.plan.revision

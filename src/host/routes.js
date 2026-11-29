@@ -14,7 +14,7 @@ import { pauseProduction, startProduction, isRunning } from './produce.js'
 import { reviseFilm, setSwitches } from './edit.js'
 import { openInJianying, startExport } from './export.js'
 import { jianyingStatus } from './jianying.js'
-import { localVoiceStatus, musicReady, speakLocal, startDefaultSetup, startSetup as startLocalVoiceSetup, useModel as useLocalVoice, worker as localWorker } from './localvoice.js'
+import { localVoiceStatus, musicReady, speakLocal, startDefaultSetup, startSetup as startLocalVoiceSetup, useModel as useLocalVoice, voiceReady, worker as localWorker } from './localvoice.js'
 import { voiceCatalog, voiceSample } from './voicecatalog.js'
 import { saveDistilled, startDistill } from './distill.js'
 import { mediaSeconds, runtimeStatus, setupCanStart, setupProgress, setupRuntime } from './runtime.js'
@@ -133,7 +133,8 @@ function state() {
     login: loginState(),
     model: modelInfo(),
     site: siteUrl(),
-    // 配乐现在能不能做（分镜卡上提示用）：离线配乐要先下载；其他来源看有没有填 key
+    // 配音、配乐现在能不能用（分镜卡和检查卡提示用）
+    voiceReady: voiceReady(),
     musicReady: musicSourceReadyNow(),
   }
 }

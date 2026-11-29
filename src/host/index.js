@@ -7,13 +7,13 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { PLUGIN_ROOT } from './paths.js'
 import { bindLlm } from './llm.js'
-import { TOOLS, notifyDone, notifyLogin, setHostCtx } from './tools.js'
+import { TOOLS, notifyDone, notifyLogin, notifyVoiceReady, setHostCtx } from './tools.js'
 import { loginEvents } from './site.js'
 import { BASE, route } from './routes.js'
 import { events, listWorks } from './works.js'
 import { markInterrupted, pauseAllProductions } from './produce.js'
 import { closeBrowser } from './render.js'
-import { stopAll as stopLocalVoice } from './localvoice.js'
+import { localVoiceEvents, stopAll as stopLocalVoice } from './localvoice.js'
 import { readFrontmatter, warmCatalog } from './styles.js'
 import { installBriefContext } from './composer.js'
 import { checkUpdate } from './update.js'
@@ -83,9 +83,13 @@ export function apply(ctx) {
   // 网站确认登录后，叫醒因为没登录卡住的导演接着做
   const onLogin = account => notifyLogin(account, ctx)
   loginEvents.on('login', onLogin)
+  // 离线配音模型装好后，叫醒因为还没装配音卡住的导演接着做
+  const onVoiceInstalled = model => notifyVoiceReady(model, ctx)
+  localVoiceEvents.on('installed', onVoiceInstalled)
   ctx.effect(() => () => {
     events.off('change', onChange)
     loginEvents.off('login', onLogin)
+    localVoiceEvents.off('installed', onVoiceInstalled)
     // 热重载时旧代码不能在后台接着做：先暂停，新代码起来后可以「继续」
     pauseAllProductions()
     // 不再报到：别的 DSH 窗口据此知道这里已经不在做了

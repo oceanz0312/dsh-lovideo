@@ -154,17 +154,17 @@ export function Doctor({ onVoiceChange } = {}) {
         desc={st.login.account ? t('setup.loggedIn', { email: st.login.account.email || '' }) : pending ? t('setup.loginPending') : t('setup.loginHint')}
         extra={pending ? <div className="lv-code" style={{ marginTop: 8 }}>{pending.userCode}</div> : st.login.error ? <div className="lv-err">{st.login.error}</div> : null}
         action={st.login.account ? null : pending ? <LinkButton size="sm" href={loginUrl(pending.url)}>{t('common.reopen')}</LinkButton> : <Button size="sm" kind={env.ready ? 'pri' : ''} busy={busy === 'login'} onClick={() => act('login', login)}>{t('common.login')}</Button>} />
-      <SoundRow settings={st.settings} onChange={() => { reload(); onVoiceChange?.() }} />
+      <SoundRow settings={st.settings} voiceReady={st.voiceReady} onChange={() => { reload(); onVoiceChange?.() }} />
       {err ? <div className="lv-err">{err}</div> : null}
     </div>
   )
 }
 
 /**
- * 配音和配乐这一行。默认的离线配音（Kokoro）、离线配乐（Stable Audio 3）还没下载时，给一个按钮两样一起下，
- * 装好自动用上；换服务、换模型、换声音去设置页。
+ * 配音和配乐这一行。首次制作前必须先安装最小的默认离线配音（Kokoro 82M），装好即可开始制作；
+ * 后续随时可在设置里切换其他离线模型、云端配音或下载离线配乐。
  */
-function SoundRow({ settings, onChange }) {
+function SoundRow({ settings, voiceReady, onChange }) {
   const t = useT()
   const voice = useLocalStatus('voice', onChange)
   const music = useLocalStatus('music', onChange)
@@ -180,13 +180,12 @@ function SoundRow({ settings, onChange }) {
     : vp === 'doubao' || vp === 'elevenlabs' || vp === 'openai' ? (keys[vp] ? voiceName(vp) : noKey(voiceName(vp))) : voiceName(vp)
   const musicDesc = mp === 'local' ? (activeName(music) ? `${musicName('local')} · ${activeName(music)}` : t('soundRow.musicNotDownloaded'))
     : mp === 'volcengine' ? (keys.volcAk && keys.volcSk ? musicName('volcengine') : noKey(musicName('volcengine'))) : mp === 'elevenlabs' ? (keys.elevenlabs ? 'ElevenLabs' : noKey('ElevenLabs')) : musicName(mp)
-  // 一键下载会下哪些：用得上（选的是离线或系统语音）、还没装、这台电脑跑得动的默认模型
-  const want = (d, wanted) => {
-    if (!d || !wanted || !d.minimum.ok || d.models.some(m => m.installed)) return null
-    const m = d.models.find(x => x.id === d.defaultModel)
-    return m && m.ok && !m.installed ? m : null
-  }
-  const needs = [['voice', want(voice, vp === 'local' || vp === 'system')], ['music', want(music, mp === 'local')]].filter(([, m]) => m)
+  // 首次只默认安装最小的离线配音模型（Kokoro 82M）；配乐和其他模型后续在设置里按需切换
+  const defaultVoice = voice.models.find(x => x.id === voice.defaultModel)
+  const needDefaultVoice = Boolean(
+    vp === 'local' && voice.minimum.ok && !voice.models.some(m => m.installed) && defaultVoice && defaultVoice.ok
+  )
+  const voiceOk = voiceReady ? Boolean(voiceReady.ready) : !needDefaultVoice
   const jobs = [voice, music].flatMap(d => (d?.models || []).filter(m => m.job?.running).map(m => ({ kind: d.kind, m })))
   const failed = [voice, music].flatMap(d => (d?.models || []).filter(m => !m.job?.running && m.job?.error).map(m => t('soundRow.failed', { name: m.name, error: m.job.error })))
   const download = async () => {
@@ -195,18 +194,19 @@ function SoundRow({ settings, onChange }) {
     try {
       await api('local-voice/setup-defaults', {})
       voice.reload()
-      music.reload()
     } catch (e) {
       setError(e.message)
     } finally {
       setBusy(false)
     }
   }
-  const gb = Math.round(needs.reduce((n, [, m]) => n + (m.downloadGB || 0), 0) * 10) / 10
-  const dl = needs.length === 2 ? 'soundRow.downloadBoth' : needs[0]?.[0] === 'music' ? 'soundRow.downloadMusic' : 'soundRow.downloadVoice'
+  const gb = defaultVoice?.downloadGB || 1.6
+  const desc = needDefaultVoice
+    ? t('soundRow.needVoiceDesc', { name: defaultVoice.name })
+    : t('soundRow.readyDesc', { voice: voiceDesc, music: musicDesc })
   return (
-    <Row ok title={t('soundRow.title')}
-      desc={t('soundRow.desc', { voice: voiceDesc, music: musicDesc, hint: needs.length && !jobs.length ? t('soundRow.hint') : '' })}
+    <Row ok={voiceOk} title={t('soundRow.title')}
+      desc={desc}
       extra={jobs.length || failed.length || error ? (
         <div className="lv-col" style={{ marginTop: 6, gap: 6 }}>
           {jobs.map(({ kind, m }) => (
@@ -215,11 +215,11 @@ function SoundRow({ settings, onChange }) {
               {m.job.step === 'model' ? <Bar value={m.job.progress} /> : null}
             </div>
           ))}
-          {failed.map(t => <div key={t} className="lv-err">{t}</div>)}
+          {failed.map(msg => <div key={msg} className="lv-err">{msg}</div>)}
           {error ? <div className="lv-err">{error}</div> : null}
         </div>
       ) : null}
-      action={<div className="lv-row" style={{ gap: 6 }}>{needs.length && !jobs.length ? <Button size="sm" kind="pri" busy={busy} onClick={download}>{t(dl, { gb })}</Button> : null}{settingsBtn}</div>} />
+      action={<div className="lv-row" style={{ gap: 6 }}>{needDefaultVoice && !jobs.length ? <Button size="sm" kind="pri" busy={busy} onClick={download}>{t('soundRow.installDefaultVoice', { gb })}</Button> : null}{settingsBtn}</div>} />
   )
 }
 
@@ -332,7 +332,10 @@ export function PlanCard(props) {
   const id = done(props) ? pick(resultText(props.block), 'work_id') : null
   const myRev = Number((/分镜 v(\d+)/.exec(resultText(props.block)) || [])[1] || 0)
   const [w] = useLive(id ? `works/${id}` : null, m => m.id === id, whileProducing)
+  const [st, , reloadState] = useLive(id ? 'state' : null, m => m?.type === 'settings')
+  const voiceStatus = useLocalStatus('voice', reloadState)
   const [busy, setBusy] = React.useState(false)
+  const [installingVoice, setInstallingVoice] = React.useState(false)
   const [err, setErr] = React.useState(null)
   const [open, setOpen] = React.useState(false)
   if (!done(props)) return <Pending props={props} label={argsOf(props.block).work_id ? t('plan.revising') : t('tool.plan')} />
@@ -341,13 +344,27 @@ export function PlanCard(props) {
   const scenes = latest ? w.plan.scenes : null
   const secs = w.plan.scenes.reduce((n, s) => n + (s.seconds || 0), 0)
   const started = w.status !== 'draft'
+  const needsVoiceGate = Boolean(latest && !started && w.voice?.enabled !== false && st?.voiceReady && !st.voiceReady.ready)
+  const voiceJob = voiceStatus.models.find(m => m.job?.running)
+  const installVoice = async () => {
+    setInstallingVoice(true)
+    setErr(null)
+    try {
+      await api('local-voice/setup-defaults', {})
+      voiceStatus.reload()
+    } catch (e) {
+      setErr(e.message)
+    } finally {
+      setInstallingVoice(false)
+    }
+  }
   const confirm = async () => {
     setBusy(true)
     setErr(null)
     try {
       await api(`works/${id}/produce`, { action: 'start' })
     } catch (e) {
-      setErr(e.code === 'runtime_missing' ? t('plan.runtimeMissing') : e.message)
+      setErr(e.code === 'runtime_missing' ? t('plan.runtimeMissing') : e.code === 'voice_missing' ? t('plan.voiceMissing') : e.message)
     } finally {
       setBusy(false)
     }
@@ -361,7 +378,7 @@ export function PlanCard(props) {
           {err
             ? <span className="lv-grow lv-err">{err}</span>
             : <span className="lv-grow lv-subtle lv-truncate">{t('plan.foot', { name: w.style?.name || '', min: Math.max(2, Math.round(w.plan.scenes.length * 1.2)) })}</span>}
-          {started ? null : <Button kind="pri" busy={busy} onClick={confirm}>{t('plan.confirm')}</Button>}
+          {started ? null : <Button kind="pri" busy={busy} disabled={needsVoiceGate} onClick={confirm}>{t('plan.confirm')}</Button>}
         </>
       ) : <span className="lv-subtle">{t('plan.outdated', { rev: w.plan.revision })}</span>}
     >
@@ -369,6 +386,25 @@ export function PlanCard(props) {
         <div className="lv-card-body" style={{ borderBottom: '1px solid var(--dsw-alias-border-l2)' }}>
           <WorkBody w={w} />
           <div className="lv-row" style={{ marginTop: 10 }}><WorkActions w={w} /></div>
+        </div>
+      ) : null}
+      {needsVoiceGate ? (
+        <div className="lv-card-body" style={{ borderBottom: '1px solid var(--dsw-alias-border-l2)', background: 'var(--dsw-alias-fill-l1)' }}>
+          <div className="lv-row" style={{ gap: 10, alignItems: 'center' }}>
+            <div className="lv-grow">
+              <div style={{ fontWeight: 500 }}>{t('plan.voiceGateHint', { name: st.voiceReady.name || 'Kokoro 82M' })}</div>
+              {voiceJob ? (
+                <div style={{ marginTop: 6 }}>
+                  <div className="lv-subtle">{t('soundRow.job', { what: voiceName('local'), name: voiceJob.name, step: jobText(voiceJob.job) })}</div>
+                  {voiceJob.job.step === 'model' ? <Bar value={voiceJob.job.progress} /> : null}
+                </div>
+              ) : null}
+            </div>
+            {st.voiceReady.provider === 'local' && !voiceJob ? (
+              <Button size="sm" kind="pri" busy={installingVoice} onClick={installVoice}>{t('soundRow.installDefaultVoice', { gb: st.voiceReady.downloadGB || 1.6 })}</Button>
+            ) : null}
+            <Button size="sm" kind="ghost" onClick={() => openManager('settings')}>{t('manage.tab.settings')}</Button>
+          </div>
         </div>
       ) : null}
       {latest && !started ? <PlanOptions w={w} /> : null}

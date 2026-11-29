@@ -19,10 +19,10 @@ export const MAX_PARALLEL = 10
 
 const DEFAULTS = {
   version: 1,
-  // 系统自带语音：电脑上本来就有，默认用它；下载离线配音后自动换成离线配音
+  // 默认用离线配音：首次制作前先安装最小的默认离线配音模型（Kokoro 82M），后续随时可在设置里切换其他模型或云端服务
   // voices：每家服务选的声音 { doubao: 'seed-tts-2.0/zh_female_vv_uranus_bigtts', elevenlabs: 'voice_id', openai: 'alloy' }
   // openaiUrl / openaiModel：只有「OpenAI 兼容」要自己填
-  voice: { provider: 'system', voices: {}, openaiUrl: '', openaiModel: '' },
+  voice: { provider: 'local', voices: {}, openaiUrl: '', openaiModel: '' },
   // 配乐：默认用离线配乐（没下载模型时这部片子先不配，卡片上提示去下载）
   music: { provider: 'local' },
   keys: Object.fromEntries(KEY_NAMES.map(k => [k, ''])),

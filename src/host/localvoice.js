@@ -5,6 +5,7 @@
 // Python 环境用 uv 单独装一份 3.12（DSH 自带的 Python 加载不了这类原生库，macOS 系统 Python 又太旧），放在插件目录里。
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { EventEmitter } from 'node:events'
 import { chmodSync, copyFileSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, statfsSync } from 'node:fs'
 import { cpus, platform as osPlatform, totalmem } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -586,6 +587,7 @@ export function startSetup(modelId) {
         }
       })
       Object.assign(job, { running: false, step: 'done', progress: 1, error: null })
+      localVoiceEvents.emit('installed', { id: modelId, kind: kindOf(model), name: model.name })
     } catch (e) {
       Object.assign(job, { running: false, error: e.message })
     }
@@ -593,16 +595,45 @@ export function startSetup(modelId) {
   return setupState(modelId)
 }
 
-/** 会话里一键准备：默认的离线配音和离线配乐一起下（这台电脑跑不了的、已经装好的跳过） */
+/** 离线模型装好后发 'installed'，用于通知等待配音就绪的导演继续流程 */
+export const localVoiceEvents = new EventEmitter()
+
+/**
+ * 开拍前的配音就绪检查：默认使用离线配音时，必须先安装好配音模型（首次默认只装最小的 Kokoro 82M）才能进入制作；
+ * 电脑硬件低于最低门槛时允许退回系统语音，避免把低配电脑永久卡住；用户主动在设置里切到其他服务时按该服务校验。
+ */
+export function voiceReady(s = readSettings(), hw = hardware()) {
+  const p = s.voice.provider
+  if (p === 'none' || p === 'system') return { ready: true, provider: p }
+  if (p === 'doubao') return s.keys.doubao ? { ready: true, provider: p } : { ready: false, code: 'voice_missing', provider: p, reason: '豆包语音还没填 Key，请先在设置里填好或切换为离线配音' }
+  if (p === 'elevenlabs') return s.keys.elevenlabs ? { ready: true, provider: p } : { ready: false, code: 'voice_missing', provider: p, reason: 'ElevenLabs 还没填 Key，请先在设置里填好或切换为离线配音' }
+  if (p === 'openai') return s.keys.openai ? { ready: true, provider: p } : { ready: false, code: 'voice_missing', provider: p, reason: 'OpenAI 兼容配音还没填 Key，请先在设置里填好或切换为离线配音' }
+  const installed = s.local?.models || {}
+  if (MODELS.some(m => Boolean(installed[m.id]))) return { ready: true, provider: 'local' }
+  if (!meetsMinimum(hw).ok) return { ready: true, provider: 'local', fallback: 'system' }
+  const def = byId(DEFAULT_MODEL)
+  const b = def?.[hw.backend]
+  const downloadGB = b ? Math.round((b.sizeGB + envGB(def, hw)) * 10) / 10 : null
+  return {
+    ready: false,
+    code: 'voice_missing',
+    provider: 'local',
+    model: DEFAULT_MODEL,
+    name: def?.name || DEFAULT_MODEL,
+    downloadGB,
+    reason: `请先安装默认离线配音模型（${def?.name || DEFAULT_MODEL}，最小版本）再开始制作；后续随时可在设置里切换其他配音模型或云端配音`,
+  }
+}
+
+/** 会话里一键准备：首次默认只安装最小的离线配音模型（Kokoro 82M），配乐和其他模型后续可在设置里按需下载 */
 export function startDefaultSetup() {
   const s = readSettings()
   const hw = hardware()
   const started = []
-  for (const id of [DEFAULT_MODEL, DEFAULT_MUSIC_MODEL]) {
-    const m = byId(id)
-    if (s.local?.models?.[id] || !fit(m, hw).ok) continue
-    startSetup(id)
-    started.push(id)
+  const m = byId(DEFAULT_MODEL)
+  if (m && !s.local?.models?.[DEFAULT_MODEL] && fit(m, hw).ok) {
+    startSetup(DEFAULT_MODEL)
+    started.push(DEFAULT_MODEL)
   }
   return { started, voice: kindSetup('voice'), music: kindSetup('music') }
 }

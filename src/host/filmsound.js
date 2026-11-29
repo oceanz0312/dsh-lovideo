@@ -62,7 +62,7 @@ export async function filmSound(work) {
       service = `离线配音 · ${m.name}`
       options = (m.voices?.[lang] || []).map(([id, label]) => ({ id, ...split(label), model: m.id }))
       currentId = pick?.model === m.id ? pick.id : m.chosenVoices?.[lang]
-    } else note = '离线配音还没下载，这部片子会先用系统自带语音'
+    } else note = '请先安装默认离线配音（Kokoro 82M，最小版本）再开始制作；后续随时可在设置里切换'
   } else if (p === 'doubao') {
     options = DOUBAO_VOICES.filter(v => v.lang === lang).map(v => ({ id: v.id, name: v.name, gender: v.gender, note: v.note }))
     const saved = s.voice.voices.doubao

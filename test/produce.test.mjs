@@ -49,6 +49,10 @@ test('确认分镜后在本机做出成片', { timeout: 300_000 }, async () => {
       { id: 'shot-2', title: '结尾', description: '纸片飞走', narration: '拍一下小票，就记好了。', seconds: 3 },
     ] },
   })
+  // 首次默认离线配音未安装时，拦截开拍并提示先安装最小的默认离线配音
+  await assert.rejects(() => startProduction(work.id), err => err.code === 'voice_missing' && /Kokoro/.test(err.message))
+  // 集成测试环境不下载模型，显式切换为系统语音后再跑完整制作流程
+  updateSettings({ voice: { provider: 'system' } })
   await startProduction(work.id)
   let w
   for (let i = 0; i < 240; i++) {
