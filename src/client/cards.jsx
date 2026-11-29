@@ -389,7 +389,7 @@ export function PlanCard(props) {
         </div>
       ) : null}
       {needsVoiceGate ? (
-        <div className="lv-card-body" style={{ borderBottom: '1px solid var(--dsw-alias-border-l2)', background: 'var(--dsw-alias-fill-l1)' }}>
+        <div className="lv-card-body" style={{ borderBottom: '1px solid var(--dsw-alias-border-l2)', background: 'var(--dsw-alias-card-fill)' }}>
           <div className="lv-row" style={{ gap: 10, alignItems: 'center' }}>
             <div className="lv-grow">
               <div style={{ fontWeight: 500 }}>{t('plan.voiceGateHint', { name: st.voiceReady.name || 'Kokoro 82M' })}</div>
