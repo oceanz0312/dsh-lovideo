@@ -1,6 +1,6 @@
 {
   "name": "dsh-lovideo",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "description": "lovideo 视频插件：在 DeepSeek Harness 里一句话做出任意风格的视频。导演用你选的模型，画面在你自己的电脑上渲染。",
   "homepage": "https://lovideo.ai",
   "repository": {
@@ -79,8 +79,8 @@
   "license": "UNLICENSED",
   "lovideo": {
     "whatsNew": {
-      "zh": "画幅新增 3:4（小红书），选画幅时会标出它适合发布的平台；蒸馏自己的风格时，横版、竖版、3:4 三种画幅各出一条样片。",
-      "en": "New 3:4 aspect ratio, with the platforms each ratio suits shown in the picker; distilling your own style now makes a sample in landscape, portrait and 3:4."
+      "zh": "修复部分风格开拍后画不出来的问题；交片前的画面检查更严，分镜要求的字和图少了会退回重画；成片时长更贴近你要的秒数。",
+      "en": "Fixes some styles failing to draw after you start production; stricter frame checks before each shot is accepted; finished videos now land closer to the length you asked for."
     }
   }
 }
