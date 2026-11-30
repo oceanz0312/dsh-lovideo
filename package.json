@@ -1,6 +1,6 @@
 {
   "name": "dsh-lovideo",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "description": "lovideo 视频插件：在 DeepSeek Harness 里一句话做出任意风格的视频。导演用你选的模型，画面在你自己的电脑上渲染。",
   "homepage": "https://lovideo.ai",
   "repository": {
@@ -79,8 +79,8 @@
   "license": "UNLICENSED",
   "lovideo": {
     "whatsNew": {
-      "zh": "全部风格改用多镜并行开画并优化默认推理与返工策略，30 秒视频制作大幅提速；首次使用强制先一键安装轻量离线配音（Kokoro 82M），后续随时可在设置里切换其他配音模型或云端配音。",
-      "en": "Draws all shots in parallel across every style with tuned default reasoning and revision limits for much faster production; first-time setup now installs the lightweight Kokoro 82M offline voice before shooting, with full switching available anytime in Settings."
+      "zh": "修复开拍页风格目录缓存不自动刷新的问题，后台目录更新后开拍页画幅选项（含 3:4）与官方风格页保持实时同步。",
+      "en": "Fixed stale style catalog caching in the composer so aspect ratio options (including 3:4) stay in sync with the official styles page after background catalog updates."
     }
   }
 }
