@@ -20,21 +20,29 @@ const site = createServer((req, res) => {
 })
 await new Promise(r => site.listen(0, '127.0.0.1', r))
 process.env.LOVIDEO_SITE = `http://127.0.0.1:${site.address().port}`
-const { listStyles } = await import('../src/host/styles.js')
+const { listStyles, styleEvents } = await import('../src/host/styles.js')
 
-test('目录过期：马上返回本机的，后台去网站更新，下次读到新的', async () => {
+test('目录过期：马上返回本机的，后台去网站更新，更新完发通知且下次读到新的', async () => {
   mkdirSync(join(process.env.LOVIDEO_DATA_DIR, 'styles'), { recursive: true })
   writeFileSync(catalog, JSON.stringify({ at: '2026-01-01T00:00:00.000Z', lang: 'zh', styles: [{ slug: 'old', name: '旧目录' }] }))
-  const t = Date.now()
-  const r = await listStyles('zh')
-  assert.ok(Date.now() - t < 500, '不该等网站')
-  assert.deepEqual(r.platform.map(s => s.slug), ['old'])
-  // 同时再读一次：后台只发一次请求
-  await listStyles('zh')
-  await new Promise(r => setTimeout(r, 2000))
-  assert.equal(hits, 1)
-  assert.equal(JSON.parse(readFileSync(catalog, 'utf8')).styles[0].slug, 'fresh')
-  assert.deepEqual((await listStyles('zh')).platform.map(s => s.slug), ['fresh'])
+  let notified = 0
+  const onChange = () => { notified += 1 }
+  styleEvents.on('change', onChange)
+  try {
+    const t = Date.now()
+    const r = await listStyles('zh')
+    assert.ok(Date.now() - t < 500, '不该等网站')
+    assert.deepEqual(r.platform.map(s => s.slug), ['old'])
+    // 同时再读一次：后台只发一次请求
+    await listStyles('zh')
+    await new Promise(r => setTimeout(r, 2000))
+    assert.equal(hits, 1)
+    assert.equal(notified, 1)
+    assert.equal(JSON.parse(readFileSync(catalog, 'utf8')).styles[0].slug, 'fresh')
+    assert.deepEqual((await listStyles('zh')).platform.map(s => s.slug), ['fresh'])
+  } finally {
+    styleEvents.off('change', onChange)
+  }
 })
 
 test('本机从没读过目录：等网站回来', async () => {

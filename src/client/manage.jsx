@@ -173,7 +173,7 @@ function recommendPrompt(q, aspect) {
 
 function Platform() {
   const t = useT()
-  const [data, , reload] = useLive('styles', () => false)
+  const [data, , reload] = useLive('styles', m => m.type === 'styles')
   const [st] = useLive('state', () => false)
   React.useEffect(() => seedFavorites(data?.favorites), [data])
   const [q, setQ] = React.useState('')

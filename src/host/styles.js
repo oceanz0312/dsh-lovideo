@@ -1,11 +1,15 @@
 // 风格库：平台风格（lovideo.ai 上架的，注册即免费，用到时下载到本机）和我的风格（自己蒸馏的）。
 // 风格就是一个 Skill 包（SKILL.md + assets/ + scripts/），格式和网站完全一样，见 docs/PROTOCOL.md。
 import { createHash } from 'node:crypto'
+import { EventEmitter } from 'node:events'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assertId, ensureDir, stylesDir, tmpDir } from './paths.js'
 import { readJson, updateJson, writeJson } from './json-file.js'
 import { siteFetch, siteJson } from './site.js'
+
+/** 平台目录后台刷新完成、或「我的风格」增删改时通知页面刷新 */
+export const styleEvents = new EventEmitter()
 
 const platformRoot = () => join(stylesDir(), 'platform')
 const mineRoot = () => join(stylesDir(), 'mine')
@@ -91,6 +95,7 @@ export function installPlatformStyle(entry) {
       rmSync(dest, { recursive: true, force: true })
       renameSync(root, dest)
       writeJson(join(platformRoot(), entry.slug, 'current.json'), { revision: sha, at: new Date().toISOString(), entry })
+      styleEvents.emit('change')
       return dest
     } finally {
       rmSync(work, { recursive: true, force: true })
@@ -121,11 +126,14 @@ export const mineDir = slug => join(mineRoot(), assertId(slug, '风格'))
 export function saveMine(meta) {
   const dir = ensureDir(mineDir(meta.slug))
   const now = new Date().toISOString()
-  return updateJson(join(dir, 'style.json'), prev => ({ createdAt: now, ...prev, ...meta, updatedAt: now }), { fallback: {} })
+  const saved = updateJson(join(dir, 'style.json'), prev => ({ createdAt: now, ...prev, ...meta, updatedAt: now }), { fallback: {} })
+  styleEvents.emit('change')
+  return saved
 }
 
 export function removeMine(slug) {
   rmSync(mineDir(slug), { recursive: true, force: true })
+  styleEvents.emit('change')
 }
 
 /** 把一个现成的 Skill 目录收进「我的风格」（蒸馏完成、或开发时导入） */
@@ -162,11 +170,17 @@ export async function resolveStyle(slug, { lang = 'zh' } = {}) {
 }
 
 /** 管理页用：平台风格（标出哪些已在本机）和我的风格 */
-// 后台更新风格目录：同一种语言同时只发一次
+// 后台更新风格目录：同一种语言同时只发一次，更新完成后通知页面刷新
 const refreshing = new Map()
 function refreshCatalog(lang) {
   if (!refreshing.has(lang)) {
-    refreshing.set(lang, platformCatalog(lang, { refresh: true }).catch(() => null).finally(() => refreshing.delete(lang)))
+    const job = platformCatalog(lang, { refresh: true }).then(styles => {
+      styleEvents.emit('change')
+      return styles
+    }, () => null)
+    const done = () => refreshing.delete(lang)
+    job.then(done, done)
+    refreshing.set(lang, job)
   }
   return refreshing.get(lang)
 }

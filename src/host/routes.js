@@ -9,7 +9,7 @@ import { FILM_DURATIONS, deleteWork, events, getWork, listWorks, requireWork, up
 import { askDirector, notifyKeyReady, pickStyle } from './tools.js'
 import { generateMusic } from './music.js'
 import { switchesOf, trackOf } from './assemble.js'
-import { listStyles, mineDir, removeMine, installPlatformStyle, platformCatalog } from './styles.js'
+import { listStyles, mineDir, removeMine, installPlatformStyle, platformCatalog, styleEvents } from './styles.js'
 import { pauseProduction, startProduction, isRunning } from './produce.js'
 import { reviseFilm, setSwitches } from './edit.js'
 import { openInJianying, startExport } from './export.js'
@@ -361,14 +361,17 @@ function sse(req, res) {
   const onChange = ({ id, work }) => res.write(`data: ${JSON.stringify({ id, status: work?.status ?? null, progress: work?.job?.progress ?? null })}\n\n`)
   const onNotice = notice => res.write(`data: ${JSON.stringify({ type: 'notice', ...notice })}\n\n`)
   const onSettings = () => res.write(`data: ${JSON.stringify({ type: 'settings' })}\n\n`)
+  const onStyles = () => res.write(`data: ${JSON.stringify({ type: 'styles' })}\n\n`)
   events.on('change', onChange)
   notices.on('notice', onNotice)
   settingsEvents.on('change', onSettings)
+  styleEvents.on('change', onStyles)
   const ping = setInterval(() => res.write(': ping\n\n'), 20_000)
   req.on('close', () => {
     clearInterval(ping)
     events.off('change', onChange)
     notices.off('notice', onNotice)
     settingsEvents.off('change', onSettings)
+    styleEvents.off('change', onStyles)
   })
 }

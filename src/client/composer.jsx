@@ -4,7 +4,7 @@
 // 选的东西按会话存到插件后端；用户发出第一句话时，后端把它作为说明交给导演（见 host/composer.js）。
 // 配音、配乐、字幕不在这里选：导演出分镜时建议，用户在分镜卡上改。
 import * as React from 'react'
-import { api, fileUrl, useLive } from './api.js'
+import { api, fileUrl, subscribe, useLive } from './api.js'
 import { Styles, durLabel, fmtSec } from './ui.jsx'
 import { coverOf } from './cards.jsx'
 import { StyleTile, seedFavorites, useFavorites } from './tiles.jsx'
@@ -29,18 +29,69 @@ const TICKS = [10, 60, 120, 180, 240, 300]
 const BATCH = 24
 
 
-/* ---------- 风格列表：全页只取一次 ---------- */
+/* ---------- 风格列表：按需刷新，收到后端目录更新推送时同步刷新 ---------- */
 
+const STYLES_STALE_MS = 5000
+let stylesData = null
+let stylesAt = 0
 let stylesP = null
-function loadStyles() {
-  stylesP ??= api('styles').then(r => {
-    seedFavorites(r.favorites)
-    return r
-  }, e => {
-    stylesP = null
-    throw e
-  })
+const stylesSubs = new Set()
+let offStylesSse = null
+
+const emitStyles = () => {
+  for (const fn of stylesSubs) fn()
+}
+
+function loadStyles({ force = false } = {}) {
+  if (!force && stylesData && Date.now() - stylesAt < STYLES_STALE_MS) return Promise.resolve(stylesData)
+  if (!stylesP || force) {
+    const req = api('styles').then(r => {
+      if (stylesP === req) stylesP = null
+      stylesData = r
+      stylesAt = Date.now()
+      seedFavorites(r.favorites)
+      for (const st of stores.values()) st.syncStyles(r)
+      emitStyles()
+      return r
+    }, e => {
+      if (stylesP === req) stylesP = null
+      throw e
+    })
+    stylesP = req
+  }
   return stylesP
+}
+
+function subscribeStyles(fn) {
+  stylesSubs.add(fn)
+  if (!offStylesSse) {
+    offStylesSse = subscribe(msg => {
+      if (msg.type === 'styles') loadStyles({ force: true }).catch(() => {})
+    })
+  }
+  return () => {
+    stylesSubs.delete(fn)
+    if (!stylesSubs.size && offStylesSse) {
+      offStylesSse()
+      offStylesSse = null
+      // 离开开拍页期间可能错过目录更新推送，下次回来时重新拉一次
+      stylesAt = 0
+    }
+  }
+}
+
+function useStyles(active = true) {
+  const data = React.useSyncExternalStore(subscribeStyles, () => stylesData)
+  React.useEffect(() => {
+    if (!active) return
+    loadStyles().catch(() => {
+      if (!stylesData) {
+        stylesData = { platform: [], mine: [], offline: true }
+        emitStyles()
+      }
+    })
+  }, [active])
+  return data
 }
 const allStyles = r => [...(r?.mine || []).filter(s => !s.draft), ...(r?.platform || [])]
 
@@ -133,6 +184,17 @@ function storeFor(sessionId) {
       state = { ...state, ...patch }
       emit()
       save()
+    },
+    /** 风格目录刷新后，同步更新已选风格的画幅、封面和名称 */
+    syncStyles(r) {
+      if (!state.ready || !state.slug) return
+      const s = allStyles(r).find(x => x.slug === state.slug)
+      if (!s) return
+      const next = pick(s)
+      if (next.name === state.name && next.cover === state.cover && next.aspect === state.aspect
+        && next.aspects.length === state.aspects.length && next.aspects.every((a, i) => a === state.aspects[i])) return
+      state = { ...state, ...next }
+      emit()
     },
     /** 切回别的模式：这个会话不再带开局条件 */
     clear() {
@@ -228,6 +290,7 @@ export function ComposerPopover() {
 export function StyleChip(props) {
   const t = useT()
   const active = useActive(props)
+  useStyles(active)
   const sessionId = props.lvSessionId
   const [c, st] = useComposer(sessionId)
   const { anchor, open, toggle } = usePop(`style:${sessionId}`)
@@ -291,14 +354,8 @@ function AspectPanel({ sessionId }) {
   // 鼠标或键盘移到哪个画幅上：下面那一行跟着写它适合的平台
   const [pointed, setPointed] = React.useState(null)
   // 「导演推荐」时，一个风格都做不了的画幅不能选（选了导演也推荐不出风格）；风格列表读不到就都放开
-  const [all, setAll] = React.useState(null)
-  React.useEffect(() => {
-    let alive = true
-    loadStyles().then(r => alive && setAll(allStyles(r)), () => {})
-    return () => {
-      alive = false
-    }
-  }, [])
+  const styles = useStyles(true)
+  const all = styles && !styles.offline ? allStyles(styles) : null
   const can = a => (c.slug ? c.aspects.includes(a) : !all || all.some(s => (s.aspects?.length ? s.aspects : ['16:9']).includes(a)))
   const shown = pointed || c.aspect
   return (
@@ -444,17 +501,9 @@ export function Library(props) {
   const root = React.useRef(null)
   const scroller = React.useRef(null)
   const end = React.useRef(null)
-  const [styles, setStyles] = React.useState(null)
+  const styles = useStyles(active)
   const favs = useFavorites()
   const [worksData] = useLive(active ? 'works' : null, () => true)
-  React.useEffect(() => {
-    if (!active) return undefined
-    let live = true
-    loadStyles().then(r => live && setStyles(r), () => live && setStyles({ platform: [], mine: [], offline: true }))
-    return () => {
-      live = false
-    }
-  }, [active])
   React.useEffect(() => {
     tabSubs.set(sessionId, t => {
       setTab(t)
