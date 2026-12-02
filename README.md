@@ -1,109 +1,110 @@
 # dsh-lovideo
 
+English | [中文](README.zh.md)
 
-lovideo 的 DeepSeek Harness 插件：在 DSH 的对话里用一句话做出任意风格的讲解视频。
+The lovideo plugin for DeepSeek Harness: turn one sentence into an explainer video in any style, right in a DSH chat.
 
-- **导演**：一个 agent 预设（「lovideo 导演」）加一个 Skill，用的是 DSH 里选的模型。
-- **制作**：在用户自己的电脑上进行。模型写每一镜的画面代码，本机 Chrome 逐帧渲染，再用 ffmpeg 拼成片。
-- **风格**：官方风格从 lovideo.ai 下载（登录后免费），用户也可以把参考视频蒸馏成「我的风格」。
-- **作品管理**：侧栏「lovideo 视频」里有作品、官方风格、我的风格和设置。对话里的卡片和管理页读的是同一份本机数据。
-- **配音**：默认系统自带语音；可以一键下载离线配音（默认 Kokoro，哪台电脑都能跑），设置页按这台电脑的配置给每个模型标推荐 / 流畅 / 吃力 / 跑不动，用户自己选下载、切换模型和声音。用的那个配一部片子预计超过 3 分钟时，这部片子换成更快的，都来不及就退回系统语音。
-- **配乐**：和配音分开设置。默认离线配乐（Stable Audio 3 Small，纯器乐，Mac 上一首几秒做好），也可以用自己的火山或 ElevenLabs key。
-- **云服务只填一个 Key**：豆包语音、ElevenLabs、火山配乐的接口地址和模型都内置，声音从下拉里选（豆包内置网站上的 15 个，ElevenLabs 读账号里的），保存 Key 后自动试听，念出来了才切过去。不会弄 Key 的点「怎么拿到 API Key？」：可以让导演按随包的 `lovideo-setup` Skill 用浏览器替你开通、拿 Key，再用 `lovideo_configure` 填好；也可以复制说明发给别的 agent，或者照三步自己弄。系统自带语音、OpenAI 兼容收在「更多」里。会话里的检查卡一个按钮同时下载离线配音和配乐。
-- **时长、配音、配乐、字幕**：和网站一样，片长 30 秒到 5 分钟、30 秒一档，每镜至少 15 秒；导演每次给出建议（配乐附中文说明和给模型的英文描述），用户在分镜卡上改，改过的导演再出分镜时照用户的来，改时长会自动请导演重出。成片下面三个开关随时切换，关掉的不播放、不进 MP4 和剪映工程。
-- **导出**：MP4（可以把字幕烧进画面），或者在剪映专业版里直接打开。
+- **Director**: an agent preset (shown as 「lovideo 导演」, "lovideo director") plus a Skill. It uses whichever model you picked in DSH.
+- **Production**: runs on your own computer. The model writes the drawing code for each shot, your local Chrome renders it frame by frame, and ffmpeg assembles the film.
+- **Styles**: official styles download from lovideo.ai (free after you sign in). You can also distill a reference video into one of "My styles".
+- **Your videos**: the sidebar entry "lovideo video" holds your videos, official styles, your own styles and settings. The cards in a chat and the management page read the same local data.
+- **Voice-over**: the system voice by default. One click downloads offline voice-over (Kokoro by default, which runs on any computer). The settings page rates each model for this computer as recommended / smooth / heavy / won't run, and you choose which to download and which model and voice to use. If the chosen one would need more than 3 minutes for a film, that film switches to a faster one, and falls back to the system voice when none is fast enough.
+- **Music**: set separately from voice-over. Offline music by default (Stable Audio 3 Small, instrumental only; a track takes a few seconds on a Mac), or bring your own Volcengine or ElevenLabs key.
+- **Cloud services need only a key**: endpoints and models for Doubao Speech, ElevenLabs and Volcengine music are built in, and voices come from a dropdown (Doubao has the same 15 voices as the website; ElevenLabs reads the ones in your account). After you save a key the plugin plays a test line and switches over only if it is actually spoken. Not sure how to get a key? Click "How do I get an API key?": the director can use the bundled `lovideo-setup` Skill to sign you up in the browser, then show a card for you to paste the key into; or copy the instructions to another agent, or follow three steps yourself. System voice and OpenAI-compatible services are under "More". The check card in a chat downloads offline voice-over and music with one button.
+- **Length, voice-over, music, subtitles**: as on the website, films run from 30 seconds to 5 minutes in 30-second steps, with at least 15 seconds per shot. The director suggests each of these every time (music comes with a Chinese note and an English prompt for the model). You change them on the storyboard card, the director keeps your choices when it revises the storyboard, and changing the length asks the director for a new storyboard. Three switches under the finished film turn each one on or off at any time; anything switched off is left out of playback, the MP4 and the Jianying project.
+- **Export**: MP4 (subtitles can be burned in), or open the film directly in Jianying Pro.
 
-用户看到的说明在 [docs/DETAIL.md](docs/DETAIL.md)。和网站保持一致的约定在 [docs/PROTOCOL.md](docs/PROTOCOL.md)。
+What users see is described in [docs/DETAIL.md](docs/DETAIL.md). The conventions shared with the website are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
-## 演示
+## Demo
 
 https://github.com/user-attachments/assets/88478f4b-a8f2-4b5e-9a8f-1afb25710616
 
-## 安装
+## Install
 
-- **桌面版 / 网页版**：在 DeepSeek Harness「插件 → 添加插件」里填 npm 包名 `dsh-lovideo` 安装并重启。国内网络也建议用这个：DSH 装 npm 包时官方源连不上会自动换 npmmirror。填 GitHub 地址在国内可能装不上（Git 地址没有镜像可换）。npm 上新发的版本要过 24 小时才装得到（DSH 自带的 pnpm 的默认规则），想马上用新版、而且连得上 GitHub 时，填 `github:oceanz0312/dsh-lovideo#v<版本号>`。
-- **命令行**：
+- **Desktop or web app**: in DeepSeek Harness, open Plugins → Add plugin, enter the npm package name `dsh-lovideo`, install, then restart. This also works best from mainland China: when DSH installs an npm package and the official registry is unreachable, it falls back to npmmirror. A GitHub address may fail to install from mainland China, because Git addresses have no mirror. A new npm release can only be installed 24 hours after it is published (the default rule of the pnpm bundled with DSH). To get a new version right away, and if you can reach GitHub, enter `github:oceanz0312/dsh-lovideo#v<version>`.
+- **Command line**:
 
 ```sh
 dsh plugin --profile web add dsh-lovideo
 ```
 
-第一次做片前点「准备」，电脑上没有的浏览器、ffmpeg、字体才会下载；每样都有国内镜像（npmmirror、jsDelivr、国内 PyPI 源），谁快用谁，一个地址卡住会自动换下一个。都下不动时会列出每个地址的原因，也可以自己装好 Chrome / Edge 或 ffmpeg 后再点一次。
+Before your first film, click "Prepare". Only what your computer is missing (browser, ffmpeg, fonts) is downloaded. Each has mirrors in China (npmmirror, jsDelivr, PyPI mirrors); the fastest one wins, and a download that stalls moves on to the next address. If nothing downloads, the plugin lists why each address failed. You can also install Chrome / Edge or ffmpeg yourself and click again.
 
-## 交流群
+## Community
 
-用微信扫码加入「DeepSeek Harness & Lovideo」交流群，反馈问题、交流用法。
+Scan with WeChat to join the "DeepSeek Harness & Lovideo" group for questions and tips.
 
-<img src="https://raw.githubusercontent.com/oceanz0312/dsh-lovideo/main/assets/wechat-group.png" alt="微信群「DeepSeek Harness & Lovideo」二维码" width="260">
+<img src="https://raw.githubusercontent.com/oceanz0312/dsh-lovideo/main/assets/wechat-group.png" alt="QR code for the WeChat group DeepSeek Harness &amp; Lovideo" width="260">
 
-微信群二维码 7 天有效，这一张到 12 月 9 日。过期了请在 Issues 里说一声，我们会换新的。
+WeChat group QR codes are valid for 7 days; this one expires on December 9. If it has expired, let us know in Issues and we will post a new one.
 
-## 目录
+## Layout
 
-| 路径 | 作用 |
+| Path | What it is |
 | --- | --- |
-| `src/host/` | 在 DSH 主机（Node）里运行：工具、本机接口（`/lovideo/api`）、制作、导出、蒸馏 |
-| `src/client/` | 在 DSH 页面里运行：对话卡片、工具行、管理页（React 18，用 DSH 自带的 React） |
-| `skills/lovideo-director/` | 导演的做法 |
-| `cordis.patch.yml` | 注册插件和「lovideo 导演」预设 |
-| `vendor/base-style/` | 蒸馏风格用的通用画布引擎和页面约定 |
-| `vendor/jianying/` | 剪映导出器，从网站原样拷贝 |
-| `vendor/tts/worker.py` | 离线配音、配乐的常驻进程（Apple 芯片用 mlx-audio，其他用 PyTorch；配乐的 PyTorch 版单独一个环境） |
-| `test/` | 集成测试：用假模型和网站仓库里的一个风格，跑一遍制作和导出 |
+| `src/host/` | Runs in the DSH host (Node): tools, the local API (`/lovideo/api`), production, export, distilling |
+| `src/client/` | Runs in the DSH page: chat cards, tool rows, the management page (React 18, using DSH's own React) |
+| `skills/lovideo-director/` | How the director works |
+| `cordis.patch.yml` | Registers the plugin and the 「lovideo 导演」 preset |
+| `vendor/base-style/` | The generic canvas engine and page conventions used for distilled styles |
+| `vendor/jianying/` | The Jianying exporter, copied verbatim from the website |
+| `vendor/tts/worker.py` | Long-running process for offline voice-over and music (mlx-audio on Apple silicon, PyTorch elsewhere; the PyTorch music build has its own environment) |
+| `test/` | Integration tests: a fake model and one style from the website repo run a full production and export |
 
-本机数据放在 `~/.dsh/lovideo/`：`works/` 是作品，`styles/` 是风格，`runtime/` 放浏览器、ffmpeg、字体、剪映依赖和离线配音、配乐（`runtime/tts/`），`settings.json` 的权限是 0600。
+Local data lives in `~/.dsh/lovideo/`: `works/` holds videos, `styles/` holds styles, `runtime/` holds the browser, ffmpeg, fonts, Jianying dependencies and offline voice-over and music (`runtime/tts/`). `settings.json` has permissions 0600.
 
-## 开发
+## Development
 
 ```bash
 npm install
-npm test               # 集成测试，约 30 秒，需要本机有 Chrome 和 ffmpeg
+npm test               # integration tests, about 30 seconds; needs Chrome and ffmpeg on this computer
 ```
 
-### 在 DeepSeek Harness 桌面版里热更开发
+### Hot reload in the DeepSeek Harness desktop app
 
 ```bash
-npm run dev:desktop    # 一次性：桌面版配置链接到本仓库，并打开后端热重载
-npm run dev            # 开着：客户端改了自动重新打包
+npm run dev:desktop    # once: link the desktop profile to this repo and turn on backend hot reload
+npm run dev            # keep running: rebuild the client on every change
 ```
 
-- **前端**（`src/client`）：存盘后约 1 秒，已打开的页面自动换上新插件，不用刷新（插件里的 React 状态会重置）。
-- **后端**（`src/host`）：存盘后几秒内 DeepSeek Harness 在同一个进程里换上新代码。正在做的片子会先暂停，重载后点「继续」。
-- `npm run dev:desktop` 和 `npm run dev:desktop:off` 要在桌面版彻底退出时运行（开着会被拦下，见下面「原理」），跑完再打开；之后改代码都不用重启。
-- `npm run dev:desktop:status` 查看当前状态；`--profile <名字>` 换别的配置（默认 desktop）。
-- 原理：用官方的 `dsh plugin add` 把桌面版的插件依赖改成 `link:` 到本仓库（它会自己把插件加进 profile 的插件列表）；profile 的 `cordis.patch.yml` 里加一段带标记的 `hmr` 配置，监听 `src/host`。这一段没有官方命令能加，只能脚本手写；官方不建议从外面改运行中的 profile，换掉已装的插件也要重启才会加载新代码，所以脚本要求先退出桌面版。客户端靠 DeepSeek Harness 轮询 `dist/client.js`；打包脚本先写临时文件再改名，保证它读到的永远是完整文件。
+- **Frontend** (`src/client`): about a second after you save, open pages swap in the new plugin without a refresh (React state inside the plugin resets).
+- **Backend** (`src/host`): within a few seconds of saving, DeepSeek Harness swaps in the new code in the same process. A film in production pauses first; click "Continue" after the reload.
+- Run `npm run dev:desktop` and `npm run dev:desktop:off` while the desktop app is fully quit (the script refuses while it is running; see "How it works" below), then open it again. After that, code changes need no restart.
+- `npm run dev:desktop:status` shows the current state; `--profile <name>` targets another profile (default: desktop).
+- How it works: the official `dsh plugin add` points the desktop app's plugin dependency at this repo with `link:` (and adds the plugin to the profile's plugin list itself). A marked `hmr` block in the profile's `cordis.patch.yml` watches `src/host`. No official command can add that block, so the script writes it. The official guidance is not to edit a running profile from outside, and replacing an installed plugin needs a restart before new code loads, so the script asks you to quit the desktop app first. The client is picked up because DeepSeek Harness polls `dist/client.js`; the build writes a temporary file and renames it, so the app always reads a complete file.
 
-### 发版（先 GitHub、验过再 npm）
+### Releasing (GitHub first, npm after it is verified)
 
-两种装法：在 DeepSeek Harness「插件 → 添加插件」里填 `dsh-lovideo`（从 npm 装，插件页会提示新版本、可以一键更新），或填 `https://github.com/oceanz0312/dsh-lovideo`（从 GitHub 装，不会提示更新；要固定版本填 `github:oceanz0312/dsh-lovideo#v<版本号>`）。npm 上新发的版本要过 24 小时才装得到：桌面版自带的 pnpm 默认不装 24 小时内刚发布的版本（`minimumReleaseAge` 默认 1440 分钟），填确切版本号 `dsh-lovideo@<版本号>` 也一样会被拦（2026-11-27 实测 0.6.0）；要马上用新版，填 GitHub 标签。从 GitHub 安装不会构建界面，所以 `dist/client.js` 跟着仓库走。
+There are two ways to install: enter `dsh-lovideo` under Plugins → Add plugin in DeepSeek Harness (from npm; the plugins page offers new versions and one-click updates), or enter `https://github.com/oceanz0312/dsh-lovideo` (from GitHub; no update prompts; to pin a version, enter `github:oceanz0312/dsh-lovideo#v<version>`). A new npm release can only be installed 24 hours after it is published: the pnpm bundled with the desktop app skips versions published in the last 24 hours (`minimumReleaseAge` defaults to 1440 minutes), and an exact version such as `dsh-lovideo@<version>` is blocked too (tested with 0.6.0 on 2026-11-27). To use a new version right away, install the GitHub tag. Installing from GitHub does not build the UI, so `dist/client.js` is committed to the repo.
 
-npm 不用在本机发：推 `v*` 标签时，GitHub Actions（`.github/workflows/publish-npm.yml`）先检查打包产物（`test/package.test.mjs`：界面格式、包里的文件清单、`package.json`），再用 npm 的可信发布发出去（不需要登录、不需要令牌）；这个版本 npm 上已经有了就什么都不发。只推 main 不会发 npm。npm 网站上 `dsh-lovideo` 的设置里已经绑定了本仓库和这个流程文件；改文件名要去那里同步改。发完在仓库的 Actions 页能看到结果。
+npm is not published from your computer. When a `v*` tag is pushed, GitHub Actions (`.github/workflows/publish-npm.yml`) first checks the packaged output (`test/package.test.mjs`: UI format, the list of files in the package, `package.json`), then publishes with npm trusted publishing (no login, no token). If npm already has that version, nothing is published. Pushing to main alone never publishes to npm. The `dsh-lovideo` settings on npmjs.com are bound to this repo and this workflow file; if you rename the file, update it there too. Results show on the repo's Actions page.
 
-在开发模式下把改动在桌面版里走通之后再发：
+Release only after the change works in the desktop app in development mode:
 
 1. `npm test`
-2. 把 `package.json` 的版本号加一，并改写 `lovideo.whatsNew`（这一版更新了什么，中英各一句，用户启动时的新版本提醒里会显示），提交到 main
-3. `npm run release`：用已经提交的代码构建界面，只提交 `dist/client.js`，推送 main（不打标签，npm 还不会发）。工作区里没提交的改动不会混进去；脚本最后打印这次的提交号
-4. 按用户的装法验一遍（这时只有 GitHub 上有新版）：
-   - 桌面版「插件」里卸载 lovideo，再填 `https://github.com/oceanz0312/dsh-lovideo`（或脚本打印的 `github:oceanz0312/dsh-lovideo#<提交号>`）添加；
-   - 添加后彻底退出 DeepSeek Harness（macOS 用 Cmd+Q，不是关窗口）再打开：换掉已装的插件要重启才会加载新代码；
-   - 开一个新会话再试：改过的「lovideo 导演」模式和 Skill 只在新会话里生效，老会话还是旧的；
-   - 把改到的地方点一遍，浅色、深色主题各看一遍，再把窗口拉窄看一遍；
-   - 有问题就修好、提交，再从第 3 步来（还没打标签，npm 上没有这个版本，版本号不用再加）
-5. 验过之后 `npm run release:tag`：确认本地 main 就是刚才推上去、验过的那个提交，打 `v<版本号>` 标签并推送，npm 随后自动发布。然后 `npm run dev:desktop` 回到开发模式
+2. Bump the version in `package.json` and rewrite `lovideo.whatsNew` (what this version changes, one sentence each in Chinese and English; it appears in the update reminder users see at startup). Commit to main.
+3. `npm run release`: builds the UI from committed code, commits only `dist/client.js` and pushes main (no tag yet, so npm is not published). Uncommitted changes in the working tree are left out. The script prints the commit it pushed.
+4. Verify it the way users install it (at this point only GitHub has the new version):
+   - In the desktop app, uninstall lovideo under Plugins, then add `https://github.com/oceanz0312/dsh-lovideo` (or the `github:oceanz0312/dsh-lovideo#<commit>` the script printed);
+   - After adding it, fully quit DeepSeek Harness (Cmd+Q on macOS, not just closing the window) and open it again: a replaced plugin only loads new code after a restart;
+   - Start a new session: changes to the 「lovideo 导演」 preset and its Skills only apply to new sessions;
+   - Click through what changed in the light theme, the dark theme and a narrow window;
+   - If something is wrong, fix it, commit, and repeat from step 3 (nothing is tagged and npm does not have this version, so the version number stays).
+5. Once verified, run `npm run release:tag`: it checks that local main is exactly the commit you pushed and verified, creates and pushes the `v<version>` tag, and npm publishes shortly after. Then run `npm run dev:desktop` to return to development mode.
 
-`npm run dev` 会改写 `dist/client.js`（开发版）。发版脚本会给它设 skip-worktree，git 不会把开发版当成改动；要看实际提交的版本用 `git show HEAD:dist/client.js`。
+`npm run dev` rewrites `dist/client.js` (the development build). The release script marks it skip-worktree so git ignores the development build; use `git show HEAD:dist/client.js` to see the committed one.
 
-需要 DSH `>=0.2.2-rc.3 <0.3.0`。支持 macOS、Windows、Linux：电脑上没有 Chrome 或 ffmpeg 时，插件会下载 chrome-headless-shell 和静态版 ffmpeg。
+Requires DSH `>=0.2.2-rc.3 <0.3.0`. Works on macOS, Windows and Linux: when the computer has no Chrome or ffmpeg, the plugin downloads chrome-headless-shell and a static ffmpeg.
 
-## 需要注意的 DSH 约定
+## DSH conventions to keep in mind
 
-- 给导演发通知（`agent.followup`）时，消息必须带 `id` 和 `role: 'user'`。缺了这两个字段，会话历史会坏，DSH 会把这个会话从工作区里去掉。
-- 后端不能留下没人接的 promise（比如单独写 `p.finally(...)` 而不处理它的拒绝）：DeepSeek Harness 把没人接的拒绝当成致命错误，整个后端会退出、桌面版要重启。后台任务一律用 `p.then(done, done)` 或自己 `catch`。
-- 卡片挂在 `conversation.chat.turnTail` 上，所以工具行折叠起来以后卡片也看得见。工具行本身只显示一行（`tool.call.toolview`）。
-- 打开外部网址（比如登录页）一律在页面里用 `window.open` 或 `target="_blank"` 的链接：桌面版会交给系统默认浏览器，网页版开新标签。不要让插件后端去跑 `open` / `explorer`：Windows 的 `explorer` 收到带 `?`、`&` 的网址可能打开文件夹，网页版远程访问时还会在跑 DSH 的那台电脑上打开。
-- 客户端只用 DSH 的主题变量（`--dsw-alias-*`），不引用 DSH 的 UI 组件包。
+- A notification to the director (`agent.followup`) must carry `id` and `role: 'user'`. Without them the session history breaks and DSH removes the session from the workspace.
+- The backend must not leave a rejected promise unhandled (for example a bare `p.finally(...)` that ignores the rejection): DeepSeek Harness treats an unhandled rejection as fatal, the whole backend exits and the desktop app has to restart. Background tasks always use `p.then(done, done)` or their own `catch`.
+- Cards hang on `conversation.chat.turnTail`, so they stay visible when tool rows are collapsed. The tool row itself is a single line (`tool.call.toolview`).
+- Open external addresses (such as the sign-in page) from the page with `window.open` or a `target="_blank"` link: the desktop app hands them to the default browser and the web app opens a new tab. Never have the backend run `open` / `explorer`: on Windows, `explorer` may open a folder for an address containing `?` or `&`, and with remote access to the web app it would open on the computer running DSH.
+- The client uses only DSH theme variables (`--dsw-alias-*`) and never imports DSH UI component packages.
 
-## 社区目录收录声明
+## Community directory listing
 
-本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
+This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and show the plugin's information on that site.

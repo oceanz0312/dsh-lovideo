@@ -1,6 +1,6 @@
 # AGENTS.md
 
-给在这个仓库里干活的 agent 看的说明。目录、开发、发版的完整步骤在 [README.md](README.md)，协议在
+给在这个仓库里干活的 agent 看的说明。目录、开发、发版的完整步骤在 [README.zh.md](README.zh.md)（英文版 [README.md](README.md)，两份内容要一致，改一份就同步改另一份），协议在
 [docs/PROTOCOL.md](docs/PROTOCOL.md)，这里只写动手前必须知道的规矩。
 
 ## 这是什么
@@ -22,10 +22,10 @@
 2. 提交并推送 `main`。只提交自己这次改的文件；别的会话可能同时在改这个仓库，不要把别人的改动一起提交，
    也不要重置或丢弃看不懂的改动。
 3. **不要自己发版。** `npm run release` 和 `npm run release:tag` 只在任务明确要求发版时才运行。
-   发版中间有一步要人在桌面版里按用户的装法验一遍（README「发版」第 4 步），agent 替代不了；
+   发版中间有一步要人在桌面版里按用户的装法验一遍（README.zh.md「发版」第 4 步），agent 替代不了；
    推 `v*` 标签会自动发到 npm，发出去收不回来。
 
-要求发版时，严格按 README「发版」的五步走：先加版本号并改写 `package.json` 的 `lovideo.whatsNew`
+要求发版时，严格按 README.zh.md「发版」的五步走：先加版本号并改写 `package.json` 的 `lovideo.whatsNew`
 （中英各一句），`npm run release` 只推 main，验过之后才 `npm run release:tag`。
 
 ## 写代码的规矩
@@ -44,7 +44,7 @@
 
 ## DSH 宿主的坑
 
-README「需要注意的 DSH 约定」一节是必读的，最容易踩的三条：
+README.zh.md「需要注意的 DSH 约定」一节是必读的，最容易踩的三条：
 
 - 后端不能留下没人接的 promise，否则整个 DSH 后端会退出。后台任务一律 `p.then(done, done)` 或自己 `catch`。
 - 给导演发通知（`agent.followup`）必须带 `id` 和 `role: 'user'`，缺了会话历史会坏。

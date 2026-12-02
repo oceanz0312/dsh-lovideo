@@ -1,5 +1,5 @@
 # 推 v* 标签时发到 npm（`npm run release:tag` 推标签）。只推 main 不发：发版先推 main，
-# 在桌面版里按 GitHub 装法验过（README「发版」第 4 步），再打标签，npm 用户才拿得到。
+# 在桌面版里按 GitHub 装法验过（README.zh.md「发版」第 4 步），再打标签，npm 用户才拿得到。
 # 标签对应的版本 npm 上已经有了就什么都不发。
 # 用 npm 的可信发布（Trusted Publishing）：npm 网站上 dsh-lovideo 的设置里绑定了这个仓库和这个文件，
 # 这里不需要任何令牌；npm 上还会标明这个包是由本仓库构建的（provenance）。改文件名要去 npm 同步改。

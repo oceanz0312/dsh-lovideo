@@ -1,4 +1,4 @@
-// 发版分两步，中间留给人在桌面版里按用户的装法验一遍（README「发版」）：
+// 发版分两步，中间留给人在桌面版里按用户的装法验一遍（README.zh.md「发版」）：
 //
 //   node scripts/release-github.mjs          第一步（npm run release）：构建界面、提交、只推 main
 //   node scripts/release-github.mjs tag      第二步（npm run release:tag）：验过之后打 v<版本号> 标签并推送
@@ -55,7 +55,7 @@ try {
     git('push', 'origin', 'main')
     const sha = git('rev-parse', 'HEAD')
     console.log(`\n已推送 main（${tag}，提交 ${sha.slice(0, 12)}），npm 还没发。`)
-    console.log(`按 README「发版」第 4 步在桌面版里验：「插件 → 添加插件」填\n  https://github.com/${REPO}\n或固定到这个提交：github:${REPO}#${sha}`)
+    console.log(`按 README.zh.md「发版」第 4 步在桌面版里验：「插件 → 添加插件」填\n  https://github.com/${REPO}\n或固定到这个提交：github:${REPO}#${sha}`)
     console.log('验过之后运行 npm run release:tag：打标签，npm 随后自动发布')
   } else {
     // 标签要打在验过的那个提交上：本地 main 必须就是远端 main，而且里面的界面就是这份代码的生产版。
@@ -71,7 +71,7 @@ try {
     git('tag', '-a', tag, '-m', tag, head)
     git('push', 'origin', tag)
     console.log(`\n已推送标签 ${tag}，GitHub Actions 会把它发到 npm（仓库 Actions 页看结果）。`)
-    console.log(`马上要用：github:${REPO}#${tag}；npm 上的 ${pkg.name}@${pkg.version} 要过 24 小时桌面版才装得到（原因见 README「发版」）`)
+    console.log(`马上要用：github:${REPO}#${tag}；npm 上的 ${pkg.name}@${pkg.version} 要过 24 小时桌面版才装得到（原因见 README.zh.md「发版」）`)
   }
 } finally {
   rmSync(tmp, { recursive: true, force: true })

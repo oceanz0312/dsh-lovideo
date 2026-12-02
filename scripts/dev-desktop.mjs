@@ -192,7 +192,7 @@ if (cmd === 'on') {
   requireStopped()
   const tgz = opt('tgz')
   const version = opt('version')
-  // 发版走 GitHub（见 README「发版」），用户也是从 GitHub 装的
+  // 发版走 GitHub（见 README.zh.md「发版」），用户也是从 GitHub 装的
   const spec = tgz ? resolve(tgz) : `${GITHUB}${version ? `#${version}` : ''}`
   // 先关热重载，再换依赖：顺序反过来的话，换依赖的那一刻后端会从已经没有依赖的源码目录重新加载
   writePatch(withoutDevBlock(readPatch()))
