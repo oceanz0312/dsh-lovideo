@@ -15,9 +15,18 @@ lovideo 的 DeepSeek Harness 插件：在 DSH 的对话里用一句话做出任�
 
 用户看到的说明在 [docs/DETAIL.md](docs/DETAIL.md)。和网站保持一致的约定在 [docs/PROTOCOL.md](docs/PROTOCOL.md)。
 
+## 演示
+
+https://github.com/user-attachments/assets/88478f4b-a8f2-4b5e-9a8f-1afb25710616
+
 ## 安装
 
-在 DeepSeek Harness「插件 → 添加插件」里填 npm 包名 `dsh-lovideo`。国内网络也建议用这个：DSH 装 npm 包时官方源连不上会自动换 npmmirror。填 GitHub 地址在国内可能装不上（Git 地址没有镜像可换）。npm 上新发的版本要过 24 小时才装得到（DSH 自带的 pnpm 的默认规则），想马上用新版、而且连得上 GitHub 时，填 `github:oceanz0312/dsh-lovideo#v<版本号>`。
+- **桌面版 / 网页版**：在 DeepSeek Harness「插件 → 添加插件」里填 npm 包名 `dsh-lovideo` 安装并重启。国内网络也建议用这个：DSH 装 npm 包时官方源连不上会自动换 npmmirror。填 GitHub 地址在国内可能装不上（Git 地址没有镜像可换）。npm 上新发的版本要过 24 小时才装得到（DSH 自带的 pnpm 的默认规则），想马上用新版、而且连得上 GitHub 时，填 `github:oceanz0312/dsh-lovideo#v<版本号>`。
+- **命令行**：
+
+```sh
+dsh plugin --profile web add dsh-lovideo
+```
 
 第一次做片前点「准备」，电脑上没有的浏览器、ffmpeg、字体才会下载；每样都有国内镜像（npmmirror、jsDelivr、国内 PyPI 源），谁快用谁，一个地址卡住会自动换下一个。都下不动时会列出每个地址的原因，也可以自己装好 Chrome / Edge 或 ffmpeg 后再点一次。
 
@@ -86,3 +95,7 @@ npm 不用在本机发：推 `v*` 标签时，GitHub Actions（`.github/workflow
 - 卡片挂在 `conversation.chat.turnTail` 上，所以工具行折叠起来以后卡片也看得见。工具行本身只显示一行（`tool.call.toolview`）。
 - 打开外部网址（比如登录页）一律在页面里用 `window.open` 或 `target="_blank"` 的链接：桌面版会交给系统默认浏览器，网页版开新标签。不要让插件后端去跑 `open` / `explorer`：Windows 的 `explorer` 收到带 `?`、`&` 的网址可能打开文件夹，网页版远程访问时还会在跑 DSH 的那台电脑上打开。
 - 客户端只用 DSH 的主题变量（`--dsw-alias-*`），不引用 DSH 的 UI 组件包。
+
+## 社区目录收录声明
+
+本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
