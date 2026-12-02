@@ -18,7 +18,7 @@ What users see is described in [docs/DETAIL.md](docs/DETAIL.md). The conventions
 
 ## Demo
 
-https://github.com/user-attachments/assets/88478f4b-a8f2-4b5e-9a8f-1afb25710616
+https://github.com/user-attachments/assets/8825dfe5-1ce6-49c3-977e-28635af5a38f
 
 ## Install
 
