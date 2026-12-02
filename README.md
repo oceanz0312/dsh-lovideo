@@ -30,6 +30,14 @@ dsh plugin --profile web add dsh-lovideo
 
 第一次做片前点「准备」，电脑上没有的浏览器、ffmpeg、字体才会下载；每样都有国内镜像（npmmirror、jsDelivr、国内 PyPI 源），谁快用谁，一个地址卡住会自动换下一个。都下不动时会列出每个地址的原因，也可以自己装好 Chrome / Edge 或 ffmpeg 后再点一次。
 
+## 交流群
+
+用微信扫码加入「DeepSeek Harness & Lovideo」交流群，反馈问题、交流用法。
+
+<img src="https://raw.githubusercontent.com/oceanz0312/dsh-lovideo/main/assets/wechat-group.png" alt="微信群「DeepSeek Harness & Lovideo」二维码" width="260">
+
+微信群二维码 7 天有效，这一张到 12 月 9 日。过期了请在 Issues 里说一声，我们会换新的。
+
 ## 目录
 
 | 路径 | 作用 |
