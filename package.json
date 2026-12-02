@@ -77,7 +77,7 @@
     "esbuild": "^0.25.10",
     "react": "18.3.1"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "lovideo": {
     "whatsNew": {
       "zh": "修复开拍页风格目录缓存不自动刷新的问题，后台目录更新后开拍页画幅选项（含 3:4）与官方风格页保持实时同步。",
