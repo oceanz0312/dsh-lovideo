@@ -1,6 +1,6 @@
 # dsh-lovideo
 
-English | [中文](README.zh.md)
+English | [中文](https://github.com/oceanz0312/dsh-lovideo/blob/main/README.zh.md)
 
 The lovideo plugin for DeepSeek Harness: turn one sentence into an explainer video in any style, right in a DSH chat.
 
@@ -14,7 +14,7 @@ The lovideo plugin for DeepSeek Harness: turn one sentence into an explainer vid
 - **Length, voice-over, music, subtitles**: films run from 10 seconds to 10 minutes (composer quick range: 10 seconds to 5 minutes), with at least 15 seconds per shot. The director suggests each of these every time (music comes with a Chinese note and an English prompt for the model). You change them on the storyboard card, the director keeps your choices when it revises the storyboard, and changing the length asks the director for a new storyboard. Three switches under the finished film turn each one on or off at any time; anything switched off is left out of playback, the MP4 and the Jianying project.
 - **Export**: MP4 (subtitles can be burned in), or open the film directly in Jianying Pro.
 
-What users see is described in [docs/DETAIL.md](docs/DETAIL.md). The conventions shared with the website are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+What users see is described in [docs/DETAIL.md](https://github.com/oceanz0312/dsh-lovideo/blob/main/docs/DETAIL.md). The conventions shared with the website are in [docs/PROTOCOL.md](https://github.com/oceanz0312/dsh-lovideo/blob/main/docs/PROTOCOL.md).
 
 ## Demo
 
