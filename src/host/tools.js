@@ -245,8 +245,6 @@ const configure = tool({
         type: 'array', items: { type: 'string', enum: Object.keys(KEY_SERVICES) },
         description: '要用户填 Key 的服务：卡片上出现这些服务的输入框（doubao 豆包语音、elevenlabs ElevenLabs，配音配乐共用、openai OpenAI 兼容、volcengine 火山配乐的 AK 和 SK）。用户粘贴、保存，试听念出来了才切过去；填好后你会收到「[lovideo 通知] 用户在卡片上填好了 Key」。不要让用户把 Key 发在对话里',
       },
-      openai_url: { type: 'string', description: 'OpenAI 兼容接口地址' },
-      openai_model: { type: 'string', description: 'OpenAI 兼容的配音模型' },
       test_voice: { type: 'boolean', description: '改完试听一句配音，默认是' },
       test_music: { type: 'boolean', description: '改完试做一首 30 秒配乐（会按配乐服务的价格计费），默认否' },
     },
@@ -266,8 +264,6 @@ const configure = tool({
       voice: {
         ...(args.voice_provider ? { provider: args.voice_provider } : {}),
         ...(args.voice_id ? { voices: { [target]: args.voice_id } } : {}),
-        ...(args.openai_url !== undefined ? { openaiUrl: args.openai_url } : {}),
-        ...(args.openai_model !== undefined ? { openaiModel: args.openai_model } : {}),
       },
       ...(args.music_provider ? { music: { provider: args.music_provider } } : {}),
     })
@@ -318,9 +314,9 @@ const styles = tool({
   parameters: {
     type: 'object', additionalProperties: false,
     properties: {
-      recommend: { type: 'array', maxItems: 3, items: { type: 'string' }, description: '第二步才填：要推荐的风格 slug，按推荐程度排序。必须先不带它调用一次、看过全部风格' },
+      recommend: { type: 'array', items: { type: 'string' }, description: '第二步才填：要推荐的风格 slug，最多 3 个，按推荐程度排序。必须先不带它调用一次、看过全部风格' },
       read: { type: 'string', description: '出分镜前读用户选定的那个风格的制作说明（SKILL.md）：填它的 slug。看它画什么、怎么排版、支持哪些画幅、有没有固定的画面样子、配乐节奏怎么配，再按它规划镜头、写画面描述和配乐建议。只填这一项' },
-      why: { type: 'array', maxItems: 3, items: { type: 'string' }, description: '和 recommend 一一对应：为什么这个风格适合这部片子（一句话，20 字以内，写给用户看，说画面和内容怎么对上）' },
+      why: { type: 'array', items: { type: 'string' }, description: '和 recommend 一一对应（最多 3 项）：为什么这个风格适合这部片子（一句话，20 字以内，写给用户看，说画面和内容怎么对上）' },
     },
   },
   render: (args, value) => [
@@ -343,11 +339,13 @@ const styles = tool({
     if (exec?.agent && typeof exec.agent.followup === 'function') pickers.set(exec.agent.id, exec.agent)
     const recommend = args.recommend || []
     if (recommend.length) {
+      if (recommend.length > 3) throw fixable('recommend 最多 3 项')
       // 没看过全部风格就推荐，等于瞎猜：先让它看
       if (sessionKey && !seenStyles.has(sessionKey)) throw fixable('先不带 recommend 调用一次 lovideo_styles，看完全部风格的总览图和介绍，再按内容推荐')
       const unknown = recommend.filter(r => !all.some(s => s.slug === r))
       if (unknown.length) throw fixable(`没有这些风格：${unknown.join('、')}，从 lovideo_styles 给的列表里挑`)
       const why = args.why || []
+      if (why.length > 3) throw fixable('why 最多 3 项')
       if (why.length !== recommend.length || why.some(w => !String(w).trim())) throw fixable('why 要和 recommend 一一对应，每个风格写一句为什么适合')
       const names = recommend.map((slug, i) => `「${all.find(s => s.slug === slug).name}」（${why[i]}）`)
       return { text: `${session}已在卡片上推荐：${names.join('、')}。请用户在卡片上点一个，然后停下等。`, recommend, why }
@@ -413,7 +411,7 @@ const SCENE = {
     title: { type: 'string', description: '这一镜的标题，4 到 12 个字' },
     description: { type: 'string', description: `这一镜的画面，写给制作看（它只看得到这一镜）。最多 ${DESCRIPTION_MAX} 个字，超了整版退回。写法：按口播的句子顺序，一句口播对一个画面动作（什么东西出现、怎么动），用分号隔开；不写一长串镜头调度，不写画不完的东西。同一个东西各镜用同一个名字` },
     narration: { type: 'array', items: { type: 'string' }, description: `这一镜的口播，一句一项，按念的顺序，最多 ${SENTENCES_MAX} 句。每句都是带具体信息的完整句子：最多 ${SENTENCE_MAX} 个字符（长句在自然停顿处拆成两项），最少 ${SENTENCE_MIN_HAN} 个汉字（「慢慢来。」这种凑数的短句并进相邻的句子），不合格整版退回。数字写阿拉伯数字。不要旁白就给空数组。全片口播总字数约等于「片长秒数 × 3.5」，连数字和标点一起算（10 秒约 35 字、30 秒约 105 字、60 秒约 210 字；英文每秒约 2.2 个词），按镜头分下去；30 秒以上的片子每镜至少 15 秒` },
-    screen_text: { type: 'array', maxItems: 8, items: { type: 'string' }, description: `这一镜屏幕上要出现的字：标题、标签、关键数字，每条最多 ${SCREEN_TEXT_MAX} 个字，按出现的顺序。用词和口播里的说法一致（口播说「马龙峰 4122 米」，屏幕就写「马龙峰 4122 米」）。每条字要在画面上停够时间才读得完（约 1.5 秒加每个字 0.2 秒），所以宁少勿多：一句口播最多配一两条。不需要屏幕文字就不填` },
+    screen_text: { type: 'array', items: { type: 'string' }, description: `这一镜屏幕上要出现的字：标题、标签、关键数字，最多 8 条、每条最多 ${SCREEN_TEXT_MAX} 个字，按出现的顺序。用词和口播里的说法一致（口播说「马龙峰 4122 米」，屏幕就写「马龙峰 4122 米」）。每条字要在画面上停够时间才读得完（约 1.5 秒加每个字 0.2 秒），所以宁少勿多：一句口播最多配一两条。不需要屏幕文字就不填` },
     seconds: { type: 'number', description: '只在没有口播时填：这一镜几秒（15 到 60）。有口播时不用填，长度由口播念完的时间决定' },
   },
 }
@@ -431,7 +429,7 @@ const plan = tool({
       title: { type: 'string', description: '片名' },
       style: { type: 'string', description: '风格 slug（来自 lovideo_styles）' },
       aspect: { type: 'string', enum: Object.keys(ASPECTS), description: '画幅，必填：16:9 横版、9:16 竖版、3:4 竖版。用户这条消息里写了「竖版」「横版」或比例，就照用户写的（只说「竖版」是 9:16）；没写就用输入框里选的；都没有再用风格的第一个画幅。改分镜时照原来的填。只能填这个风格支持的画幅' },
-      duration: { type: 'integer', minimum: FILM_DURATIONS[0], maximum: FILM_DURATIONS.at(-1), description: `目标片长（秒），${FILM_DURATIONS[0]} 到 ${FILM_DURATIONS.at(-1)}。用户这条消息里写了片长（「30 秒」「一分钟」）就照用户写的，取 ${FILM_DURATIONS.join('、')} 里最近的一档；没写就用输入框里选的秒数；都没有就 ${DEFAULT_DURATION}。这是目标不是指标：素材撑不满就做短一点，不要凑；镜头数不超过「片长 ÷ ${MIN_SHOT_SEC}」` },
+      duration: { type: 'integer', description: `目标片长（秒），${FILM_DURATIONS[0]} 到 ${FILM_DURATIONS.at(-1)}。用户这条消息里写了片长（「30 秒」「一分钟」）就照用户写的，取 ${FILM_DURATIONS.join('、')} 里最近的一档；没写就用输入框里选的秒数；都没有就 ${DEFAULT_DURATION}。这是目标不是指标：素材撑不满就做短一点，不要凑；镜头数不超过「片长 ÷ ${MIN_SHOT_SEC}」` },
       subtitles: { type: 'boolean', description: '要不要字幕（字幕就是口播原文）。有配音时一般要；用户说不要就 false' },
       voice: {
         type: 'object', additionalProperties: false, required: ['use', 'why'],
@@ -450,13 +448,23 @@ const plan = tool({
           prompt: { type: 'string', description: '给配乐模型的英文描述：曲风、乐器、情绪、速度，只要纯器乐，例如「calm lo-fi piano, soft pads, warm and curious, 80 bpm, instrumental」' },
         },
       },
-      facts: { type: 'array', maxItems: 16, items: { type: 'string' }, description: '这部片子要讲的事实，从用户的话和资料里一条条摘出来，数字、名字照原样（例如「马龙峰海拔 4122 米」「2023 年 12 月 6 日开业」）。出分镜前先列它，再把每一条安排进某一镜的口播或屏幕文字；带数字的事实如果哪儿都没用上，分镜会被退回（确实不讲就从这里删掉）。用户没给具体事实就不填' },
+      facts: { type: 'array', items: { type: 'string' }, description: '这部片子要讲的事实（最多 16 条），从用户的话和资料里一条条摘出来，数字、名字照原样（例如「马龙峰海拔 4122 米」「2023 年 12 月 6 日开业」）。出分镜前先列它，再把每一条安排进某一镜的口播或屏幕文字；带数字的事实如果哪儿都没用上，分镜会被退回（确实不讲就从这里删掉）。用户没给具体事实就不填' },
       direction: { type: 'string', description: '整片的画面设定，必填，60 到 400 个字，用用户的语言写。每一镜由单独的制作模型画，都靠它画成同一部片子：贯穿各镜的主体长什么样、在画面的什么位置；主色、强调色各是什么、用在哪；字放在哪、多大；镜头怎么走、节奏快慢。后一镜接着前一镜的画面时在这里写明（比如「全片是同一张线路图，一镜一镜往上加线」）。照风格的制作说明写，不要和它冲突' },
-      scenes: { type: 'array', minItems: 1, maxItems: 20, items: SCENE },
+      scenes: { type: 'array', items: SCENE, description: '镜头列表，1 到 20 镜' },
       note: { type: 'string', description: '这一版改了什么（改分镜时填，会显示在卡片上）' },
     },
   },
   async run(args, exec) {
+    // DSH 工具 PTC Schema 子集不支持 minimum/maximum/minItems/maxItems，范围校验统一放在这里执行
+    if (!Number.isInteger(args.duration)) throw fixable('duration 应该是整数')
+    if (args.duration < FILM_DURATIONS[0]) throw fixable(`duration 不能小于 ${FILM_DURATIONS[0]}`)
+    if (args.duration > FILM_DURATIONS.at(-1)) throw fixable(`duration 不能大于 ${FILM_DURATIONS.at(-1)}`)
+    if (!args.scenes.length) throw fixable('scenes 至少 1 项')
+    if (args.scenes.length > 20) throw fixable('scenes 最多 20 项')
+    if (Array.isArray(args.facts) && args.facts.length > 16) throw fixable('facts 最多 16 项')
+    for (const [i, sc] of args.scenes.entries()) {
+      if (Array.isArray(sc.screen_text) && sc.screen_text.length > 8) throw fixable(`scenes[${i}].screen_text 最多 8 项`)
+    }
     const { platform, mine } = await listStyles('zh').catch(() => ({ platform: [], mine: listMine() }))
     const st = [...mine, ...platform].find(s => s.slug === args.style)
     if (!st) throw new Error(`没有风格「${args.style}」，先用 lovideo_styles 看可用的风格`)
@@ -582,7 +590,8 @@ const revise = tool({
     properties: {
       work_id: { type: 'string' },
       ops: {
-        type: 'array', minItems: 1, maxItems: 20,
+        type: 'array',
+        description: '修改操作列表，1 到 20 项',
         items: {
           type: 'object', additionalProperties: false, required: ['op'],
           properties: {
@@ -599,6 +608,8 @@ const revise = tool({
     },
   },
   async run(args, exec) {
+    if (!args.ops.length) throw fixable('ops 至少 1 项')
+    if (args.ops.length > 20) throw fixable('ops 最多 20 项')
     // 开关类的操作走和卡片同一套（配音、配乐要重新拼成片）
     const sw = args.ops.filter(o => ['voice', 'music', 'subtitles'].includes(o.op))
     const rest = args.ops.filter(o => !sw.includes(o))

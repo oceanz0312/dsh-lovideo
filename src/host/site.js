@@ -124,3 +124,8 @@ export function logout() {
   setAccount(null)
   return loginState()
 }
+
+/** 插件卸载或热重载时停止设备码登录轮询 */
+export function stopLoginPoll() {
+  pending = null
+}

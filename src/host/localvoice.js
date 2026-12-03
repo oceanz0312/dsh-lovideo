@@ -305,12 +305,12 @@ export function chooseModel(installedMap, narrationSec, preferred = null, models
 
 const UV_VERSION = '0.12.12'
 const UV_ASSET = {
-  'darwin-arm64': 'uv-aarch64-apple-darwin.tar.gz',
-  'darwin-x64': 'uv-x86_64-apple-darwin.tar.gz',
-  'linux-x64': 'uv-x86_64-unknown-linux-gnu.tar.gz',
-  'linux-arm64': 'uv-aarch64-unknown-linux-gnu.tar.gz',
-  'win32-x64': 'uv-x86_64-pc-windows-msvc.zip',
-  'win32-arm64': 'uv-aarch64-pc-windows-msvc.zip',
+  'darwin-arm64': ['uv-aarch64-apple-darwin.tar.gz', '46740540b63fdee9a6cb2e19baf3f1f475b850c440a33e63455087a6871263f1'],
+  'darwin-x64': ['uv-x86_64-apple-darwin.tar.gz', '0dc8cd6c961582b0d140b5398f96b23502885277fb3464241456a2435e460dfa'],
+  'linux-x64': ['uv-x86_64-unknown-linux-gnu.tar.gz', 'ab9b309d4586403f024e100abaceb396616e178a553e2500c36087d180f09509'],
+  'linux-arm64': ['uv-aarch64-unknown-linux-gnu.tar.gz', 'fe08db50cc1b56cd1da7801065ed1103d27ed3f9571cd122386cfc7faf1b8df5'],
+  'win32-x64': ['uv-x86_64-pc-windows-msvc.zip', '3d54912924c36e862c14f427d04f2ed70a99e8001d1c30caa101f6d5711626d5'],
+  'win32-arm64': ['uv-aarch64-pc-windows-msvc.zip', '36559da51ecee83b2b1d80aa1a0ede2f80e2d9e5761fffcbb9e9366a7f3d022a'],
 }
 /*
  * uv 的 PyPI wheel：同一个 uv 打成的 zip，二进制在 uv-<版本>.data/scripts/ 里。GitHub 下不动时从国内 PyPI 镜像下它。
@@ -419,11 +419,11 @@ async function ensureUv() {
   const found = onPath.status === 0 && onPath.stdout.split(/\r?\n/).find(Boolean)
   if (found) return found.trim()  // 用户自己装的 uv：pyEnv 里的 PATH 会带上当前 PATH，能找到它
   const key = `${process.platform}-${process.arch}`
-  const asset = UV_ASSET[key]
-  if (!asset || !UV_WHEEL[key]) throw new Error(`这台电脑（${key}）装不了离线配音`)
+  if (!UV_ASSET[key] || !UV_WHEEL[key]) throw new Error(`这台电脑（${key}）装不了离线配音`)
+  const [asset, assetSha256] = UV_ASSET[key]
   const [wheelPath, sha256] = UV_WHEEL[key]
   const sources = [
-    { urls: [`https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${asset}`], file: asset },
+    { urls: [`https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${asset}`], file: asset, sha256: assetSha256 },
     { urls: UV_WHEEL_HOSTS.map(h => h + wheelPath), file: wheelPath.split('/').pop(), sha256 },
   ]
   // GitHub 探测时比国内 PyPI 镜像慢，就先下 wheel

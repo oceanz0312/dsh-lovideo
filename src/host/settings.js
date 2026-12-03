@@ -1,6 +1,7 @@
 // 插件设置：配音、配乐用什么（离线模型或用户自己的 key），导出位置，同时渲染几段，lovideo 账号。
 // 整个文件只存在本机（权限 0600），key 不进作品数据、不上传 lovideo。导演帮用户配置时 key 会经过对话，界面和工具结果里只显示末 4 位。
 import { EventEmitter } from 'node:events'
+import { isIP } from 'node:net'
 import { join } from 'node:path'
 import { dataDir, defaultExportDir, ensureDir } from './paths.js'
 import { readJson, updateJson, writeJson } from './json-file.js'
@@ -107,6 +108,82 @@ export function publicSettings(s = readSettings()) {
 
 const str = (v, max = 400) => (typeof v === 'string' ? v.trim().slice(0, max) : undefined)
 
+/** 判断 IP（IPv4 / IPv6 / IPv4-mapped IPv6）是否属于本机、内网、链路本地或元数据保留段 */
+export function isPrivateIp(raw) {
+  let ip = String(raw || '').trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0]
+  if (!ip) return true
+  if (ip.startsWith('::ffff:')) {
+    const tail = ip.slice(7)
+    if (isIP(tail) === 4) ip = tail
+    else {
+      // ::ffff:7f00:1 等十六进制形式的 IPv4 映射地址
+      const parts = tail.split(':')
+      if (parts.length === 2 && parts.every(p => /^[0-9a-f]{1,4}$/.test(p))) {
+        const hi = parseInt(parts[0], 16)
+        const lo = parseInt(parts[1], 16)
+        ip = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`
+      }
+    }
+  }
+  const ver = isIP(ip)
+  if (ver === 4) {
+    const [a, b] = ip.split('.').map(Number)
+    return (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      a >= 224
+    )
+  }
+  if (ver === 6) {
+    if (ip === '::' || ip === '::1') return true
+    const head = ip.split(':')[0]
+    if (/^f[cd][0-9a-f]{2}$/.test(head)) return true // fc00::/7 唯一本地地址
+    if (/^fe[89ab][0-9a-f]$/.test(head)) return true // fe80::/10 链路本地
+    if (/^ff[0-9a-f]{2}$/.test(head)) return true // ff00::/8 组播
+    return false
+  }
+  return true
+}
+
+/**
+ * 校验 OpenAI 兼容配音接口地址：
+ * 只允许公网 https:// 地址，不允许内嵌账密，禁止指向 localhost / 内网 / 链路本地 / 云元数据地址。
+ * 空字符串表示使用官方默认 https://api.openai.com/v1。
+ */
+export function validateOpenaiUrl(raw) {
+  const s = typeof raw === 'string' ? raw.trim().slice(0, 300) : ''
+  if (!s) return ''
+  let u
+  try {
+    u = new URL(s)
+  } catch {
+    throw Object.assign(new Error('OpenAI 兼容接口地址格式不对，请填完整的 https:// 网址'), { status: 400 })
+  }
+  if (u.protocol !== 'https:') throw Object.assign(new Error('OpenAI 兼容接口地址必须使用 https://'), { status: 400 })
+  if (u.username || u.password) throw Object.assign(new Error('OpenAI 兼容接口地址不能包含用户名或密码'), { status: 400 })
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.home.arpa') ||
+    host === 'metadata'
+  ) {
+    throw Object.assign(new Error('OpenAI 兼容接口地址不能指向本机或内网地址'), { status: 400 })
+  }
+  if (isIP(host) && isPrivateIp(host)) {
+    throw Object.assign(new Error('OpenAI 兼容接口地址不能指向本机、内网或保留 IP'), { status: 400 })
+  }
+  return s.replace(/\/+$/, '')
+}
+
 /**
  * 合并界面（或导演的 lovideo_configure）提交的修改：
  *   voice: { provider, voices: { doubao: '…' }, openaiUrl, openaiModel }
@@ -123,23 +200,34 @@ function applyPatch(s, patch) {
     if (!providers.includes(p)) throw Object.assign(new Error('不支持的服务商'), { status: 400 })
     return p
   }
+  let openaiUrlChanged = false
   if (patch.voice && typeof patch.voice === 'object') {
     const v = patch.voice
     s.voice.provider = pickProvider(s.voice.provider, v.provider, VOICE_PROVIDERS)
     if (v.voices && typeof v.voices === 'object') {
       for (const [p, id] of Object.entries(v.voices)) if (VOICE_PROVIDERS.includes(p)) s.voice.voices[p] = str(id, 200) ?? ''
     }
-    if (v.openaiUrl !== undefined) s.voice.openaiUrl = str(v.openaiUrl, 300) ?? ''
+    if (v.openaiUrl !== undefined) {
+      const nextUrl = validateOpenaiUrl(v.openaiUrl)
+      if (nextUrl !== (s.voice.openaiUrl || '').replace(/\/+$/, '')) openaiUrlChanged = true
+      s.voice.openaiUrl = nextUrl
+    }
     if (v.openaiModel !== undefined) s.voice.openaiModel = str(v.openaiModel, 100) ?? ''
   }
   if (patch.music && typeof patch.music === 'object') s.music.provider = pickProvider(s.music.provider, patch.music.provider, MUSIC_PROVIDERS)
+  let openaiKeyUpdated = false
   if (patch.keys && typeof patch.keys === 'object') {
     for (const k of KEY_NAMES) {
       const val = patch.keys[k]
       if (val === null) s.keys[k] = ''
-      else if (typeof val === 'string' && val.trim() && !val.startsWith('••••')) s.keys[k] = val.trim()
+      else if (typeof val === 'string' && val.trim() && !val.startsWith('••••')) {
+        s.keys[k] = val.trim()
+        if (k === 'openai') openaiKeyUpdated = true
+      }
     }
   }
+  // 切换 OpenAI 兼容接口地址时，如果这次没同时填入新 Key，清空旧 Key，防止已保存的密钥被发往新主机
+  if (openaiUrlChanged && !openaiKeyUpdated) s.keys.openai = ''
   if (patch.exportDir !== undefined) s.exportDir = str(patch.exportDir, 1000) ?? ''
   if (patch.parallel !== undefined) {
     const n = Number(patch.parallel)

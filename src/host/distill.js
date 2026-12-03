@@ -17,7 +17,21 @@ import { startProduction } from './produce.js'
 
 const BASE = join(PLUGIN_ROOT, 'vendor', 'base-style')
 const IMAGE = /\.(png|jpe?g|webp|gif|bmp)$/i
-const running = new Set()
+const running = new Map()
+
+/** 清洗模型生成的风格正文，禁止出现任何 lovideo-job 渲染命令片段（防止提示词注入篡改渲染方式） */
+export function sanitizeDistilledStyle(text) {
+  return String(text || '')
+    .split('\n')
+    .filter(line => !/lovideo-job\s+render/i.test(line))
+    .join('\n')
+    .trim()
+}
+
+/** 插件卸载或热重载时中止所有进行中的蒸馏任务 */
+export function abortAllDistills() {
+  for (const ctl of running.values()) ctl.abort()
+}
 
 function slugify(name) {
   const ascii = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30)
@@ -104,16 +118,16 @@ export async function startDistill(o) {
   if (!o.reference || !existsSync(o.reference)) throw Object.assign(new Error('参考视频或图片不存在，请把文件拖进对话里再试'), { status: 400 })
   if (!runtimeStatus().ready) throw Object.assign(new Error('本机渲染环境还没准备好，先在 lovideo 里点「准备渲染环境」'), { status: 409 })
   const slug = slugify(o.name)
-  saveMine({ slug, name: o.name || '我的新风格', description: '', aspects: [...ASPECTS], fps: 30, draft: true,
+  saveMine({ slug, name: o.name || '我的新风格', description: '', aspects: [...ASPECTS], fps: 30, draft: true, template: 'base-style',
     distill: { state: 'running', step: 'look', reference: o.reference, brief: o.brief || '', startedAt: new Date().toISOString(), samples: [], error: null } })
   run_(slug, o).catch(() => {})
   return listMine().find(s => s.slug === slug)
 }
 
 async function run_(slug, o) {
-  running.add(slug)
   const dir = mineDir(slug)
   const ctl = new AbortController()
+  running.set(slug, ctl)
   const signal = ctl.signal
   try {
     // 1. 看参考
@@ -138,15 +152,17 @@ async function run_(slug, o) {
     const skillDir = join(dir, 'skill')
     rmSync(skillDir, { recursive: true, force: true })
     cpSync(join(BASE, 'assets'), join(skillDir, 'assets'), { recursive: true })
-    const md = `---\nname: ${slug}\ndescription: ${String(out.description || name).replace(/\n/g, ' ').slice(0, 300)}\n---\n\n# ${name}\n\n${String(out.style || '').replace(/^#+\s*The style\s*\n/i, '').trim().startsWith('##') ? '' : '## The style\n\n'}${String(out.style || '').trim()}\n\n${readFileSync(join(BASE, 'PRODUCTION.md'), 'utf8')}`
+    const cleanStyle = sanitizeDistilledStyle(out.style)
+    const md = `---\nname: ${slug}\ndescription: ${String(out.description || name).replace(/\n/g, ' ').slice(0, 300)}\n---\n\n# ${name}\n\n${cleanStyle.replace(/^#+\s*The style\s*\n/i, '').trim().startsWith('##') ? '' : '## The style\n\n'}${cleanStyle}\n\n${readFileSync(join(BASE, 'PRODUCTION.md'), 'utf8')}`
     writeFileSync(join(skillDir, 'SKILL.md'), md)
     writeFileSync(join(skillDir, 'PROVENANCE.md'), `# 来源\n\n本机蒸馏于 ${new Date().toISOString()}，参考文件：${o.reference}\n\n画法由用户在 DeepSeek Harness 选择的模型根据参考特征写成；引擎是 lovideo 插件自带的通用画布引擎。\n`)
-    saveMine({ ...listMine().find(s => s.slug === slug), name, description: String(out.description || '').slice(0, 300) })
+    saveMine({ ...listMine().find(s => s.slug === slug), name, description: String(out.description || '').slice(0, 300), template: 'base-style' })
     await setDistill(slug, { step: 'sample' })
 
     // 3. 出样片：每种画幅各一条，不配音
     const samples = []
     for (const aspect of ASPECTS) {
+      if (signal.aborted) throw Object.assign(new Error('已取消'), { name: 'AbortError' })
       const w = createWork({
         title: `${name} 样片 ${aspect}`, hidden: true, style: { slug, name, source: 'mine' }, aspect, voice: { enabled: false },
         plan: { revision: 1, scenes: [
@@ -156,6 +172,10 @@ async function run_(slug, o) {
       await startProduction(w.id)
       let cur
       for (let i = 0; i < 600; i++) {
+        if (signal.aborted) {
+          deleteWork(w.id)
+          throw Object.assign(new Error('已取消'), { name: 'AbortError' })
+        }
         await new Promise(r => setTimeout(r, 1000))
         cur = getWork(w.id)
         if (cur.status !== 'producing') break

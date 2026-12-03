@@ -2,7 +2,7 @@
 //   --page ENTRY --mount /prefix/=DIR：Chromium 打开本地只读站点，页面设好 window.lovideo.ready/seek，逐帧截图
 //   --command CMD：在工程目录跑一次段命令，写 {frames_dir}/NNNNN.png
 // 风格包写在 SKILL.md 里的渲染命令原样解析，所以平台风格不用改就能在本机画。
-import { createReadStream, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, resolve } from 'node:path'
 import { spawn } from 'node:child_process'
@@ -37,12 +37,28 @@ export function shellSplit(text) {
   return out
 }
 
-/** 从 SKILL.md 找出第一条 `lovideo-job render` 命令，返回渲染器参数 */
-export function parseRenderCommand(skillMd) {
-  const at = skillMd.indexOf('lovideo-job render')
+/** 蒸馏风格固定使用的通用画布页面渲染模板（不解析模型输出区中的任何命令） */
+export const DISTILLED_RENDER_SPEC = Object.freeze({
+  page: '/index.html?seg={unit}&seconds={seconds}&w={width}&h={height}',
+  command: null,
+  mounts: [
+    '/={skill}/assets/page',
+    '/p/={project}',
+    '/engine/={skill}/assets/engine',
+  ],
+  clock: 'unit',
+  checkExit: [],
+})
+
+/** 从 SKILL.md 的 ## Production 之后（或全文，兼容精简风格包）找出渲染命令；蒸馏风格不走这里 */
+export function parseRenderCommand(skillMd, { allowCommand = false } = {}) {
+  // 优先从受控的 Production / Render 节之后解析，避免模型生成的「## The style」区段注入命令
+  const prodAt = skillMd.search(/^##\s+Production\b/im)
+  const hay = prodAt >= 0 ? skillMd.slice(prodAt) : skillMd
+  const at = hay.indexOf('lovideo-job render')
   if (at < 0) return null
   // 命令可能用行尾的反斜杠续行
-  const lines = skillMd.slice(at).split('\n')
+  const lines = hay.slice(at).split('\n')
   let text = ''
   for (const line of lines) {
     const t = line.trimEnd()
@@ -64,8 +80,21 @@ export function parseRenderCommand(skillMd) {
     else if (w === '--check-exit') spec.checkExit = next().split(',').map(Number)
     else if (w === '--unit' || w === '--project' || w === '--jobs') i++
   }
+  if (spec.command && !allowCommand) {
+    throw new Error('该风格使用 --command 执行本机命令渲染，存在安全风险，已被拒绝（仅页面渲染风格可自动运行）')
+  }
   if (!spec.page && !spec.command) return null
   return spec
+}
+
+/** 校验渲染页面入口：只允许同源 http://127.0.0.1 路径，拦截 file:// 与任意外部/内网绝对 URL */
+export function resolveRenderUrl(entry, origin) {
+  const base = new URL(origin)
+  const target = new URL(String(entry || ''), base)
+  if (target.origin !== base.origin || (target.protocol !== 'http:' && target.protocol !== 'https:')) {
+    throw new Error(`渲染入口地址不合法（只允许同源本地路径）：${entry}`)
+  }
+  return target.href
 }
 
 export function fill(text, vars) {
@@ -94,12 +123,15 @@ export function startSite(mounts) {
     if (!isInside(mount.dir, file)) return res.writeHead(403).end()
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
     if (!existsSync(file)) return res.writeHead(404).end()
+    // 校验软链接真实目标仍在挂载目录内，防止通过 symlink 越界读取任意本机文件
+    const realRoot = existsSync(mount.dir) ? realpathSync(mount.dir) : resolve(mount.dir)
+    const realFile = realpathSync(file)
+    if (!isInside(realRoot, realFile)) return res.writeHead(403).end()
     res.writeHead(200, {
-      'content-type': MIME[extname(file).toLowerCase()] || 'application/octet-stream',
+      'content-type': MIME[extname(realFile).toLowerCase()] || 'application/octet-stream',
       'cache-control': 'no-store',
-      'access-control-allow-origin': '*',
     })
-    createReadStream(file).pipe(res)
+    createReadStream(realFile).pipe(res)
   })
   return new Promise(ok => server.listen(0, '127.0.0.1', () => ok({ server, origin: `http://127.0.0.1:${server.address().port}` })))
 }
@@ -226,7 +258,19 @@ export async function renderPage(o) {
   }
   try {
     await page.setViewport({ width: film.width, height: film.height, deviceScaleFactor: 1 })
-    const url = new URL(o.entry, o.origin).href
+    const url = resolveRenderUrl(o.entry, o.origin)
+    const allowedOrigin = new URL(o.origin).origin
+    // 渲染沙箱网络隔离：只放行本地只读渲染站点同源请求及内联 data:/blob:，拦截一切外网、内网与 file:// 访问
+    await page.setRequestInterception(true)
+    page.on('request', req => {
+      try {
+        const u = new URL(req.url())
+        if (u.origin === allowedOrigin || u.protocol === 'data:' || u.protocol === 'blob:') return req.continue()
+      } catch {
+        // 非法 URL 一律拦截
+      }
+      req.abort('blockedbyclient').catch(() => {})
+    })
     await page.goto(url, { waitUntil: 'load', timeout: 60_000 })
     await page.waitForFunction(() => window.lovideo && typeof window.lovideo.ready === 'function' && typeof window.lovideo.seek === 'function', { timeout: 5_000 })
       .catch(() => { throw new Error(`页面 5 秒内没有设置 window.lovideo.ready / seek${errors.length ? `：${errors[0]}` : ''}`) })

@@ -13,6 +13,11 @@ import { importDraft, isRunning as jianyingIsRunning, jianyingStatus, launch as 
 
 const running = new Map()
 
+/** 插件卸载或热重载时中止所有进行中的导出任务 */
+export function abortAllExports() {
+  for (const ctl of running.values()) ctl.abort()
+}
+
 function safeName(title) {
   return String(title || 'lovideo').replace(/[\\/:*?"<>|\n\r\t]+/g, ' ').trim().slice(0, 60) || 'lovideo'
 }

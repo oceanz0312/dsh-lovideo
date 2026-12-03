@@ -1,7 +1,7 @@
 // /lovideo/api/*：管理页和对话卡片调的接口。和工具调的是同一组函数。
-// DSH 的 web 服务不替插件鉴权，每个请求都先走 connection.requestRejection；写操作再拒绝跨站请求。
+// 鉴权在 src/host/index.js 统一处理（DSH 0.2.3+ 声明 auth: 'required' 核验 peer，0.2.2-rc.x 走 connection.requestRejection）；写操作再拒绝跨站请求。
 import { MUSIC_SOURCES, filmSound, musicSourceOf, musicSourceReady } from './filmsound.js'
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { dirname, extname, join, resolve } from 'node:path'
 import { assertId, isInside } from './paths.js'
@@ -31,6 +31,28 @@ import { checkUpdate } from './update.js'
 export const BASE = '/lovideo/api'
 const MAX_JSON = 2_000_000
 const MIME = { '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.wav': 'audio/wav', '.webp': 'image/webp', '.json': 'application/json' }
+const TMP_PREVIEW_RE = /^(voice-test|music-test|voice-local|configure-voice|configure-music)-\d+\.wav$/
+
+/** 清理过期的试听临时音频（默认超过 1 小时删除），防止 tmp 目录无限堆积 */
+export function cleanTmpFiles(maxAgeMs = 60 * 60_000) {
+  const dir = tmpDir()
+  if (!existsSync(dir)) return 0
+  const cutoff = Date.now() - maxAgeMs
+  let removed = 0
+  for (const name of readdirSync(dir)) {
+    if (!TMP_PREVIEW_RE.test(name)) continue
+    const file = join(dir, name)
+    try {
+      if (statSync(file).mtimeMs <= cutoff) {
+        rmSync(file, { force: true })
+        removed++
+      }
+    } catch {
+      // 文件已被删除或不可访问时忽略
+    }
+  }
+  return removed
+}
 
 function json(res, status, body) {
   res.statusCode = status

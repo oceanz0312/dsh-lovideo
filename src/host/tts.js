@@ -2,12 +2,14 @@
 // 服务商由用户自己选：系统自带语音（电脑上本来就有）、豆包语音、OpenAI 兼容、ElevenLabs，或者不配音。
 import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
+import { lookup } from 'node:dns/promises'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { isIP } from 'node:net'
 import { dirname, join } from 'node:path'
 import { ensureDir } from './paths.js'
 import { ffmpeg, mediaSeconds, run, which } from './runtime.js'
 import { activeModel, chooseModel, estimateSeconds, speakLocal } from './localvoice.js'
-import { readSettings } from './settings.js'
+import { isPrivateIp, readSettings, validateOpenaiUrl } from './settings.js'
 import { ELEVEN_DEFAULT, doubaoVoiceFor } from './voicecatalog.js'
 
 const RATE = 24000
@@ -138,10 +140,25 @@ async function doubao(text, out, s, signal) {
 
 /* ---------- OpenAI 兼容 ---------- */
 
+/** 发请求前再做一次 URL 与 DNS 解析校验，阻断指向本机/内网/元数据 IP 的域名及 HTTP 重定向 */
+export async function assertSafeOpenaiEndpoint(rawUrl, dnsLookup = lookup) {
+  const base = validateOpenaiUrl(rawUrl) || 'https://api.openai.com/v1'
+  const u = new URL(base)
+  const host = u.hostname.replace(/^\[|\]$/g, '')
+  if (!isIP(host)) {
+    const addrs = await dnsLookup(host, { all: true })
+    if (!addrs.length || addrs.some(a => isPrivateIp(a.address))) {
+      throw new Error('OpenAI 兼容接口域名解析到了本机或内网地址，已拒绝发送请求')
+    }
+  }
+  return base
+}
+
 async function openaiTts(text, out, s, signal) {
-  const base = (s.url || 'https://api.openai.com/v1').replace(/\/+$/, '')
+  const base = await assertSafeOpenaiEndpoint(s.url)
   const res = await fetch(`${base}/audio/speech`, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${s.key}` },
     body: JSON.stringify({ model: s.model || 'gpt-4o-mini-tts', voice: s.voice || 'alloy', input: text, response_format: 'wav' }),
     signal,

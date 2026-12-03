@@ -2,6 +2,7 @@
 // 做法：先并行发一个很小的探测，几秒内谁先回应就先用谁；下载时用两段超时，
 // 等响应头太久、或下载中太久没有新数据，就放弃这个地址换下一个。不用总时长超时，大文件在慢网里也能下完。
 // 全部失败时把每个地址和原因写成一句中文，用户能看懂、也知道下一步怎么办。
+import { createHash } from 'node:crypto'
 import { createWriteStream, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -184,6 +185,10 @@ export async function download(urls, dest, opts = {}) {
     o.onProgress?.(0, 0, 0)
     try {
       await fetchOne(url, part, o)
+      if (o.sha256) {
+        const gotSha = createHash('sha256').update(readFileSync(part)).digest('hex')
+        if (gotSha !== o.sha256.toLowerCase()) throw fail('文件完整性校验失败（SHA-256 不一致）')
+      }
       renameSync(part, dest)
       return { url, file: dest }
     } catch (err) {

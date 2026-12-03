@@ -115,8 +115,15 @@ export function runtimeStatus() {
 
 /* ---------- 下载缺的组件 ---------- */
 
-// ffmpeg-static 的预编译版。GitHub 在国内经常连不上或极慢，npmmirror 有同样的文件（同名、同目录结构）
-const FFMPEG_PLATFORMS = ['darwin-arm64', 'darwin-x64', 'linux-x64', 'linux-arm64', 'win32-x64']
+// ffmpeg-static b6.0 的预编译版（解压后的二进制 SHA-256 校验值；GitHub 与 npmmirror 镜像一致）
+export const FFMPEG_BIN_SHA256 = {
+  'darwin-arm64': 'a90e3db6a3fd35f6074b013f948b1aa45b31c6375489d39e572bea3f18336584',
+  'darwin-x64': 'cfe20936c83ecf5d68e424b87e8cc45b24dd6be81787810123bb964a0df686f9',
+  'linux-x64': 'ed652b2f32e0851d1946894fb8333f5b677c1b2ce6b9d187910a67f8b99da028',
+  'linux-arm64': '237800b37bb65a81ad47871c6c8b7c45c0a3ca62a5b3f9d2a7a9a2dd9a338271',
+  'win32-x64': 'e9fd5e711debab9d680955fc1e38a2c1160fd280b144476cc3f62bc43ef49db1',
+}
+const FFMPEG_PLATFORMS = Object.keys(FFMPEG_BIN_SHA256)
 const ffmpegUrls = key => [
   `https://github.com/eugeneware/ffmpeg-static/releases/download/b6.0/ffmpeg-${key}.gz`,
   `https://cdn.npmmirror.com/binaries/ffmpeg-static/b6.0/ffmpeg-${key}.gz`,
@@ -134,6 +141,7 @@ async function downloadFfmpeg(onProgress, signal) {
     label: 'ffmpeg ',
     hint: '请检查网络后再点一次「准备」；也可以自己安装 ffmpeg 后再点一次',
     transforms: [() => createGunzip()],
+    sha256: FFMPEG_BIN_SHA256[key],
     onProgress,
     signal,
   })

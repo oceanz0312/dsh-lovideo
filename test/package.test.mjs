@@ -39,7 +39,7 @@ test('npm 包里装齐了运行要用的文件，不带测试和开发脚本', (
   const files = new Set(JSON.parse(json)[0].files.map(f => f.path.replace(/\\/g, '/')))
   const has = p => files.has(p)
 
-  for (const p of ['package.json', 'cordis.patch.yml', 'dist/client.js', 'icon.svg', 'docs/DETAIL.md', 'locale/en.json', 'locale/zh.json', 'vendor/tts/worker.py']) {
+  for (const p of ['package.json', 'LICENSE', 'cordis.patch.yml', 'dist/client.js', 'icon.svg', 'docs/DETAIL.md', 'locale/en.json', 'locale/zh.json', 'vendor/tts/worker.py']) {
     assert.ok(has(p), `包里少了 ${p}`)
   }
   // 清单里指向的文件都要在包里：入口、各个 exports、patch、图标

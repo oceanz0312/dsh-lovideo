@@ -6,9 +6,9 @@
 //      平台渲染、看检查图、量画面跟不跟旁白动、核对铺满画面，有问题交回同一个会话改，交上去就结束
 //   4. 拼成片：按时间线拼接、混口播和配乐，出封面和时间线
 // 关掉 DSH 或点暂停会停在当前段，已经做好的段保留，继续时接着做。
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { PLUGIN_ROOT, ensureDir } from './paths.js'
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { PLUGIN_ROOT, ensureDir, isInside } from './paths.js'
 import { MAX_PARALLEL, readSettings, voiceConfig } from './settings.js'
 import { notify } from './notices.js'
 import { getWork, requireWork, updateWork, workDir } from './works.js'
@@ -17,7 +17,7 @@ import { speak } from './tts.js'
 import { makeSegmentSession, referenceOf, sharedPrompt } from './segment.js'
 import { canSeeImages } from './llm.js'
 import { TAIL, sentencesOf, voiceSegment, writeNarrationJson } from './narration.js'
-import { fill, parseRenderCommand, renderCommand, renderPage, startSite } from './render.js'
+import { DISTILLED_RENDER_SPEC, fill, parseRenderCommand, renderCommand, renderPage, startSite } from './render.js'
 import { ensureFonts, findPython, fontsDir, mediaSeconds, run, runtimeStatus } from './runtime.js'
 import { MODELS, activeModel, chooseModel, estimateSeconds, hardware, meetsMinimum, voiceReady } from './localvoice.js'
 import { assembleFilm, buildTimeline, syncSwitches } from './assemble.js'
@@ -161,7 +161,9 @@ async function run_(id, ctl) {
     let work = requireWork(id)
     const settings = readSettings()
     const style = await resolveStyle(work.style.slug, { lang: lang(work) })
-    const spec = parseRenderCommand(style.skillMd)
+    // 蒸馏风格固定走内置通用画布页面模板，绝不从模型生成的 SKILL.md 解析渲染命令，也不执行 setup.py
+    const isDistilled = style.source === 'mine' && (Boolean(style.distill) || style.template === 'base-style')
+    const spec = isDistilled ? DISTILLED_RENDER_SPEC : parseRenderCommand(style.skillMd)
     if (!spec) throw new Error(`风格「${style.name || style.slug}」的 SKILL.md 里没有渲染命令，本机画不了`)
     const size = ASPECTS[work.aspect] || ASPECTS['16:9']
     const fps = Number(style.fps) || work.fps || 30
@@ -224,7 +226,11 @@ async function run_(id, ctl) {
     writeJobJson(work, fps, size, Boolean(narration))
     const pending = segmentsOf(work).filter(s => s.state !== 'done')
     const setup = join(style.dir, 'scripts', 'setup.py')
-    if (existsSync(setup) && pending.length) {
+    if (!isDistilled && existsSync(setup) && pending.length) {
+      // 校验软链接真实路径仍在风格包目录内
+      if (!isInside(realpathSync(style.dir), realpathSync(setup))) {
+        throw new Error(`风格「${style.name || style.slug}」的准备脚本路径越界，已拒绝执行`)
+      }
       const py = findPython()
       if (py) {
         const units = pending.map(s => s.id).join(',')
@@ -453,17 +459,39 @@ function writeJobJson(work, fps, size, hasNarration) {
   writeFileSync(join(workDir(work.id), 'job.json'), JSON.stringify(job, null, 1))
 }
 
-function mountsOf(spec, vars) {
+/**
+ * 解析并白名单校验渲染站点的挂载目录：只允许挂在风格目录、作品工程目录、插件字体目录之内，
+ * 拦截任意宿主机路径（如 --mount /=/etc 或 --mount /p/=/Users/...）。
+ */
+export function mountsOf(spec, vars, extraAllowed = []) {
+  const allowedRoots = [vars.skill, vars.project, fontsDir(), ...extraAllowed]
+    .filter(Boolean)
+    .map(r => ({ abs: resolve(r), real: existsSync(r) ? realpathSync(r) : resolve(r) }))
+  const checkDir = dir => {
+    const abs = resolve(dir)
+    const ok = existsSync(abs)
+      ? (() => {
+          const real = realpathSync(abs)
+          return allowedRoots.some(r => isInside(r.real, real))
+        })()
+      : allowedRoots.some(r => isInside(r.abs, abs) || isInside(r.real, abs))
+    if (!ok) throw new Error(`风格挂载目录越界，已拒绝：${dir}`)
+    return abs
+  }
   const mounts = spec.mounts.length
     ? spec.mounts.map(m => {
         const at = m.indexOf('=')
-        const prefix = m.slice(0, at)
+        if (at <= 0) throw new Error(`风格挂载声明格式不对：${m}`)
+        const rawPrefix = m.slice(0, at)
+        if (!rawPrefix.startsWith('/') || rawPrefix.includes('..') || rawPrefix.includes('\\')) {
+          throw new Error(`风格挂载路径前缀不合法：${rawPrefix}`)
+        }
         let dir = fill(m.slice(at + 1), vars)
         // 网站沙箱的平台字体目录 /work/fonts，本机放在插件的 runtime/fonts
         if (dir === '/work/fonts') dir = fontsDir()
-        return { prefix: prefix.endsWith('/') ? prefix : `${prefix}/`, dir }
+        return { prefix: rawPrefix.endsWith('/') ? rawPrefix : `${rawPrefix}/`, dir: checkDir(dir) }
       })
-    : [{ prefix: '/skill/', dir: vars.skill }, { prefix: '/project/', dir: vars.project }]
+    : [{ prefix: '/skill/', dir: checkDir(vars.skill) }, { prefix: '/project/', dir: checkDir(vars.project) }]
   return mounts
 }
 
