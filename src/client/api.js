@@ -39,9 +39,13 @@ export const fileUrl = rel => (rel ? API + rel : null)
  * 网站在登录成功后就会给一个「回到 DeepSeek Harness」按钮（打开 dsh://open 把应用切到前台）。
  */
 export function loginUrl(url) {
-  if (!url || location.protocol !== 'dsh-app:') return url
+  if (!url) return url
   const u = new URL(url)
-  u.searchParams.set('app', 'desktop')
+  // 来源标记：网站按 utm 记下新用户是从 DeepSeek Harness 插件来的（用户表的「首次来源」），桌面版和网页版都带
+  u.searchParams.set('utm_source', 'deepseek')
+  u.searchParams.set('utm_medium', 'plugin')
+  u.searchParams.set('utm_campaign', 'dsh-lovideo')
+  if (location.protocol === 'dsh-app:') u.searchParams.set('app', 'desktop')
   return u.toString()
 }
 

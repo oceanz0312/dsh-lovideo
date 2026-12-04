@@ -1,6 +1,6 @@
 {
   "name": "dsh-lovideo",
-  "version": "0.6.9",
+  "version": "0.6.10",
   "description": "Turn one sentence into a styled explainer video in DeepSeek Harness, rendered locally. / lovideo 视频插件：在 DeepSeek Harness 里一句话做出任意风格的讲解视频，本机渲染。",
   "homepage": "https://lovideo.ai",
   "repository": {
@@ -80,8 +80,8 @@
   "license": "MIT",
   "lovideo": {
     "whatsNew": {
-      "zh": "适配 DeepSeek Harness 0.2.3+ 路由鉴权，强化渲染器隔离与自定义配音地址安全校验，补齐下载完整性校验及 MIT 开源协议。",
-      "en": "Added DeepSeek Harness 0.2.3+ route auth support, hardened renderer isolation and custom TTS URL validation, added binary SHA-256 checks, and bundled the MIT license."
+      "zh": "登录确认页带上来源标记，方便统计从 DeepSeek Harness 来的新用户；功能不变。",
+      "en": "The sign-in page link now carries a source tag so new users from DeepSeek Harness can be counted; no feature changes."
     }
   }
 }
