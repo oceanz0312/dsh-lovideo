@@ -115,6 +115,19 @@ test('屏幕文字核对：导演要求的字少了就退回；拆开写的算�
   assert.equal(referenceOf(proj, 'shot-9'), null)
 })
 
+test('片段引擎类风格的段目录在 segments/<段>/：能写、草稿和参照都从那里取', () => {
+  const proj = mkdtempSync(join(tmpdir(), 'lovideo-nested-'))
+  mkdirSync(join(proj, 'segments', 'shot-1'), { recursive: true })
+  writeFileSync(join(proj, 'segments', 'shot-1', 'spec.json'), JSON.stringify({ cues: [{ kind: 'title', text: '世界第一枚邮票' }] }))
+  const place = placeFor({ proj, segId: 'shot-1', styleDir: join(proj, 'skill'), styleSlug: 'x', workDir: proj })
+  assert.equal(place.write('/work/proj/segments/shot-1/spec.json'), join(proj, 'segments', 'shot-1', 'spec.json'))
+  assert.equal(place.write('spec.json'), join(proj, 'segments', 'shot-1', 'spec.json'))
+  assert.equal(place.write('chart.png'), join(proj, 'segments', 'shot-1', 'chart.png'))
+  assert.throws(() => place.write('/work/proj/segments/shot-2/spec.json'), /write only inside \/work\/proj\/segments\/shot-1\//)
+  assert.deepEqual(missingCopy(proj, 'shot-1', { a: '世界第一枚邮票', b: '黑便士' }), ['黑便士'])
+  assert.equal(referenceOf(proj, 'shot-1').files[0].path, '/work/proj/segments/shot-1/spec.json')
+})
+
 test('平台围栏：写死横版尺寸的页面在竖版里判失败，铺满的通过', { timeout: 120_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lovideo-fill-'))
   const page = size => `<!doctype html><html><body style="margin:0;overflow:hidden"><div id="s" style="${size};background:#123"></div>

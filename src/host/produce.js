@@ -210,7 +210,12 @@ async function run_(id, ctl) {
       }
       // 要重画的段从干净的目录开始：上一版（可能是别的风格）留下的代码和草稿备份不能再用，
       // 否则准备脚本不重写草稿、兜底时退回的也是旧草稿，模型写坏的文件一直留着
-      for (const sg of segs) if (sg.state !== 'done') rmSync(join(workDir(id), 'proj', sg.id), { recursive: true, force: true })
+      // 片段引擎类风格的段目录在 proj/segments/<段>/，两处都清
+      for (const sg of segs) {
+        if (sg.state === 'done') continue
+        rmSync(join(workDir(id), 'proj', sg.id), { recursive: true, force: true })
+        rmSync(join(workDir(id), 'proj', 'segments', sg.id), { recursive: true, force: true })
+      }
       await setJob(id, { segments: segs, carry: undefined, fps, width: size.width, height: size.height })
       work = requireWork(id)
     }

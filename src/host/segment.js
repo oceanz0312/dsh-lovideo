@@ -18,6 +18,8 @@ const SEGMENT_RENDERS = 4
 const SESSIONS = 2
 // 草稿只贴源文件内容；数据文件只列路径
 const DRAFT_EXT = /\.(js|mjs|ts|tsx|jsx|html|css|md|txt|py|svg|ya?ml)$/i
+// 片段引擎类风格（画面写在 spec.json 里）：spec.json 是要改的草稿，不是数据文件
+const isDraft = f => DRAFT_EXT.test(f) || /[\\/]spec\.json$/.test(f)
 const DRAFT_MAX = 16_000
 const READ_MAX = 60_000
 const OUTPUT_TAIL = 4000
@@ -50,6 +52,16 @@ const READ = {
   parameters: { type: 'object', additionalProperties: false, required: ['path'], properties: { path: { type: 'string' } } },
 }
 
+/**
+ * 一段的目录：多数风格是 /work/proj/<段>/；片段引擎类风格（huashu-art-motion 的 clip.html）的准备脚本
+ * 写在 /work/proj/segments/<段>/，SKILL.md 也让模型写那里。准备脚本跑过后哪个在就用哪个。
+ */
+export function segDirOf(proj, segId) {
+  const nested = join(proj, 'segments', segId)
+  return existsSync(nested) && !existsSync(join(proj, segId)) ? nested : join(proj, segId)
+}
+const segVirt = (proj, segId) => `${PROJ}/${relative(proj, segDirOf(proj, segId)).split(sep).join('/')}`
+
 const r3 = n => Math.round(n * 1000) / 1000
 const paused = () => Object.assign(new Error('已暂停'), { name: 'AbortError' })
 
@@ -73,10 +85,10 @@ ${style.skillMd}
 }
 
 /** 本段说明：分工、做法、画面跟着旁白动、写得紧凑 */
-function segmentNote(segId, agents, resume, size) {
+function segmentNote(segId, agents, resume, size, dir = `${PROJ}/${segId}`) {
   const W = size.width
   const H = size.height
-  return `You make segment ${segId} and nothing else. Every other segment is made at the same time by another agent (${agents} agents at once). Do not make, overwrite or delete another segment or what was written for it: write only inside ${PROJ}/${segId}/.
+  return `You make segment ${segId} and nothing else. Every other segment is made at the same time by another agent (${agents} agents at once). Do not make, overwrite or delete another segment or what was written for it: write only inside ${dir}/.
 How to work: everything you need is in this message (the task, the whole SKILL.md, your segment's data and its prepared draft). Do not explore, do not re-read them, do not read engine or helper source files before your first draw (only use \`read\` if a draw error says an API is missing), and do not keep notes. In your FIRST reply call \`draw\` once with the complete, final scene for the whole segment (every beat of the narration timed on its words). If the render reports errors, fix all of them in one \`draw\` call with \`edits\`. The session ends by itself once the segment is submitted; say nothing more.
 The picture moves with the voice: give every voice-over sentence its own visible action timed on its words (something enters, moves, transforms, is highlighted, or the camera moves) and keep what is on screen alive between actions; no sentence plays over a still picture, even where the Skill lets a layout hold. The platform measures the rendered segment and sends it back if the picture barely changes while the voice speaks. Text needs time to be read before its shot or the segment ends, so text that belongs to words spoken in the last three seconds comes in before those words, and the words themselves get a motion or a highlight. When the page says a text has too little time, bring it in earlier or shorten it, and check every other text for the same problem before you draw again: the page stops at the first problem it finds. Never fix a problem by deleting an element.
 What gets a segment sent back most often, so get it right the first time (where SKILL.md says otherwise, SKILL.md wins):
@@ -89,7 +101,7 @@ What gets a segment sent back most often, so get it right the first time (where 
 - Draw everything the description asks for. Before you call draw, go through the description clause by clause and the \`copy\` texts one by one and check each is in your scene: a title it asks for, a shape it says must close or connect, the colours it names. Nothing the description lists may be dropped or swapped for something easier.
 - Use the frame. The content fills most of the frame; no large empty area while everything sits small in one corner or one band. Explanatory text is big enough to read on a phone (at least about 3.5% of the frame's height); labels never sit on top of lines, of each other or behind a shape.
 - Start from the prepared draft and keep its structure: replace its sample content with this segment's through \`edits\`; do not rewrite the file from scratch unless the draft cannot hold the scene.
-Write compactly: no comments, no text before or after the call, nothing restated from the brief; draw repeated elements with a loop or a small helper. Compact code must still draw every beat in full.${resume ? `\n\nResume: an earlier attempt at this segment did not finish. ${PROJ}/${segId}/ holds what it left; reuse what is there.` : ''}`
+Write compactly: no comments, no text before or after the call, nothing restated from the brief; draw repeated elements with a loop or a small helper. Compact code must still draw every beat in full.${resume ? `\n\nResume: an earlier attempt at this segment did not finish. ${dir}/ holds what it left; reuse what is there.` : ''}`
 }
 
 /** 本段的制作上下文（网站 production_context.py 的 build_context，只给这一段的细节） */
@@ -146,14 +158,14 @@ function walk(dir, out = []) {
 
 /** 准备脚本给这一段写的东西：源文件草稿贴内容，数据文件只列路径（风格包原样拷进来的不算草稿） */
 function preparedText({ proj, segId, styleDir, resume }) {
-  const files = walk(join(proj, segId))
+  const files = walk(segDirOf(proj, segId))
   if (!files.length) return ''
   const known = new Set(walk(styleDir).filter(f => statSync(f).size <= 2_000_000).map(sha))
   const drafts = []
   const data = []
   for (const f of files) {
     const size = statSync(f).size
-    if (DRAFT_EXT.test(f) && size <= DRAFT_MAX && !known.has(sha(f))) drafts.push(f)
+    if (isDraft(f) && size <= DRAFT_MAX && !known.has(sha(f))) drafts.push(f)
     else data.push(f)
   }
   const virt = f => `${PROJ}/${relative(proj, f).split(sep).join('/')}`
@@ -177,7 +189,7 @@ function preparedText({ proj, segId, styleDir, resume }) {
 export function missingCopy(proj, segId, copy) {
   const texts = Object.values(copy || {}).map(x => String(x || '').trim()).filter(Boolean)
   if (!texts.length) return []
-  const src = walk(join(proj, segId)).filter(f => /\.(js|mjs|ts|tsx|jsx|html|css|svg)$/i.test(f) && statSync(f).size <= 400_000).map(f => readFileSync(f, 'utf8')).join('\n')
+  const src = walk(segDirOf(proj, segId)).filter(f => /\.(js|mjs|ts|tsx|jsx|html|css|svg)$|[\\/]spec\.json$/i.test(f) && statSync(f).size <= 400_000).map(f => readFileSync(f, 'utf8')).join('\n')
   if (/\bcopy\b/.test(src)) return []
   const flat = src.replace(/\s+/g, '')
   return texts.filter(t => {
@@ -188,7 +200,7 @@ export function missingCopy(proj, segId, copy) {
 
 /** 这部片子已经做好的一镜（一般是第一镜）的画面代码：后面的镜头照它的版式、配色、名字和位置画，才是同一部片子 */
 export function referenceOf(proj, segId) {
-  const files = walk(join(proj, segId)).filter(f => /\.(js|mjs|ts|tsx|jsx|html|css)$/i.test(f) && statSync(f).size <= 24_000)
+  const files = walk(segDirOf(proj, segId)).filter(f => /\.(js|mjs|ts|tsx|jsx|html|css)$|[\\/]spec\.json$/i.test(f) && statSync(f).size <= 24_000)
   if (!files.length) return null
   return { id: segId, files: files.slice(0, 3).map(f => ({ path: `${PROJ}/${relative(proj, f).split(sep).join('/')}`, content: readFileSync(f, 'utf8') })) }
 }
@@ -201,7 +213,7 @@ function referenceText(ref) {
 
 /** 这一段目录里唯一的源文件（会话里的写法）；没有或不止一个返回 null */
 function onlySource(proj, segId) {
-  const files = walk(join(proj, segId)).filter(f => /\.(js|mjs|ts|tsx|jsx|html|css|py|svg)$/i.test(f) && statSync(f).size <= DRAFT_MAX * 4)
+  const files = walk(segDirOf(proj, segId)).filter(f => /\.(js|mjs|ts|tsx|jsx|html|css|py|svg)$|[\\/]spec\.json$/i.test(f) && statSync(f).size <= DRAFT_MAX * 4)
   return files.length === 1 ? `${PROJ}/${relative(proj, files[0]).split(sep).join('/')}` : null
 }
 
@@ -210,7 +222,8 @@ function onlySource(proj, segId) {
  * 写：只能写本段目录；相对路径按本段目录算。读：工程、风格包、job.json、narration.json。
  */
 export function placeFor({ proj, segId, styleDir, styleSlug, workDir }) {
-  const segDir = join(proj, segId)
+  const segDir = segDirOf(proj, segId)
+  const segRel = relative(proj, segDir).split(sep).join('/')
   const skillPrefix = `${WORK}/.agents/skills/${styleSlug}`
   const toLocal = p => {
     const path = String(p || '').trim().replace(/\\/g, '/')
@@ -220,13 +233,14 @@ export function placeFor({ proj, segId, styleDir, styleSlug, workDir }) {
     if (path === PROJ || path.startsWith(`${PROJ}/`)) return resolve(proj, `.${path.slice(PROJ.length)}`)
     if (path.startsWith('/')) return null
     if (path.startsWith('proj/')) return resolve(proj, path.slice(5))
+    if (path.startsWith(`${segRel}/`)) return resolve(proj, path)
     return resolve(segDir, path.startsWith(`${segId}/`) ? path.slice(segId.length + 1) : path)
   }
   const inside = (root, full) => full === root || full.startsWith(root + sep)
   return {
     write(p) {
       const full = toLocal(p)
-      if (!full || !inside(segDir, full) || full === segDir) throw new Error(`${p}: you may write only inside ${PROJ}/${segId}/`)
+      if (!full || !inside(segDir, full) || full === segDir) throw new Error(`${p}: you may write only inside ${PROJ}/${segRel}/`)
       return full
     },
     read(p) {
@@ -411,7 +425,7 @@ export async function makeSegmentSession(o) {
   for (let session = 1; session <= SESSIONS; session++) {
     const resume = session > 1 || attempts > 0
     const brief = [
-      segmentNote(seg.id, agents, resume, size),
+      segmentNote(seg.id, agents, resume, size, segVirt(proj, seg.id)),
       `Production context (task data, prepared for this attempt):\n${JSON.stringify(productionContext({ work, segments, seg, fps, size, narration, styleSlug: style.slug, redraw }), null, 1)}`,
       preparedText({ proj, segId: seg.id, styleDir: style.dir, resume }),
       referenceText(o.reference),
