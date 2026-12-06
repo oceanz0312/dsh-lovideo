@@ -37,6 +37,14 @@ const PAGE_CSS = `
 .lv-chips button{transition:border-color var(--lv-dur) var(--lv-ease),color var(--lv-dur) var(--lv-ease),background-color var(--lv-dur) var(--lv-ease);height:28px;padding:0 12px;border-radius:999px;corner-shape:round;border:1px solid var(--dsw-alias-border-l4);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer}
 .lv-chips button.on{border-color:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary);font-weight:500;background:var(--dsw-alias-interactive-bg-hover)}
 .lv-end{height:1px}
+.lv-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 6px}
+.lv-tabs::-webkit-scrollbar{display:none}
+.lv-tabs button{flex:none;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:border-color var(--lv-dur) var(--lv-ease),color var(--lv-dur) var(--lv-ease),background-color var(--lv-dur) var(--lv-ease);height:28px;padding:0 12px;border-radius:999px;corner-shape:round;border:1px solid var(--dsw-alias-border-l4);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;cursor:pointer}
+.lv-tabs button:hover{color:var(--dsw-alias-label-primary)}
+.lv-tabs button.on{border-color:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary);font-weight:500;background:var(--dsw-alias-interactive-bg-hover)}
+.lv-tabs .star{color:#ff6b3d}
+.lv-tabs .n{font-size:11px;opacity:.65;font-variant-numeric:tabular-nums}
+.lv-tab-hint{margin:0 0 14px}
 .lv-banner{animation:lv-in var(--lv-slow) var(--lv-ease-out);display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--dsw-alias-card-fill);margin-bottom:16px}
 `
 
@@ -178,16 +186,21 @@ function Platform() {
   React.useEffect(() => seedFavorites(data?.favorites), [data])
   const [q, setQ] = React.useState('')
   const [aspect, setAspect] = React.useState('all')
+  const [picked, setPicked] = React.useState(null)
   const [sel, setSel] = React.useState(null)
   const [count, setCount] = React.useState(BATCH)
   const top = React.useRef(null)
   const end = React.useRef(null)
-  const list = (data?.platform || []).filter(s => (!q || `${s.name}${s.use || ''}${s.description || ''}`.includes(q)) && (aspect === 'all' || (s.aspects || []).includes(aspect)))
+  const all = data?.platform || []
+  const tabs = categoryTabs(all)
+  // 搜索时在全部官方风格里找，不受分类限制
+  const tab = q ? 'all' : resolveTab(picked, all)
+  const list = stylesInTab(all, tab).filter(s => (!q || `${s.name}${s.use || ''}${s.description || ''}`.includes(q)) && (aspect === 'all' || (s.aspects || []).includes(aspect)))
   // 选中的风格可能还没滚出来，详情栏照样显示它，所以从筛选后的完整列表里找
   const current = list.find(s => s.slug === sel)
   const shown = list.slice(0, count)
   const more = shown.length < list.length
-  // 搜索词或画幅一变，结果换了一批，从头开始显示
+  // 搜索词、分类或画幅一变，结果换了一批，从头开始显示
   const filter = fn => v => {
     fn(v)
     setCount(BATCH)
@@ -218,6 +231,7 @@ function Platform() {
           <input className="lv-input" style={{ width: 200 }} placeholder={t('lib.searchStyles')} value={q} onChange={e => filter(setQ)(e.target.value)} />
           <div className="lv-seg">{[['all', t('platform.all')], ...ASPECT_ORDER.map(a => [a, a])].map(([k, l]) => <button key={k} type="button" className={aspect === k ? 'on' : ''} onClick={() => filter(setAspect)(k)}>{l}</button>)}</div>
         </div>
+        {data && all.length ? <CategoryTabs tabs={tabs} tab={tab} onPick={id => { setQ(''); filter(setPicked)(id) }} /> : null}
         {st && !st.login.account ? <LoginBanner onDone={reload} /> : null}
         {data?.offline ? <div className="lv-banner"><span className="lv-grow">{t('platform.offline')}</span><Button size="sm" onClick={reload}>{t('common.retry')}</Button></div> : null}
         {!data ? <div className="lv-subtle lv-shimmer">{t('common.loading')}</div> : (
@@ -232,6 +246,63 @@ function Platform() {
       </div>
       {current ? <StylePanel s={current} onClose={() => setSel(null)} /> : null}
     </div>
+  )
+}
+
+/**
+ * 官方风格按「最适合做」分类，和 lovideo.ai 风格页、创作页同一套：精选、全部，再是 8 个用途分类。
+ * 精选由 lovideo 管理员手动挑，按 featuredRank 排；没有精选时精选标签也在，个数是 0，默认打开全部。
+ */
+const CATEGORIES = ['explain', 'culture', 'class', 'launch', 'news', 'festive', 'story', 'fun']
+
+const isFeatured = s => typeof s.featuredRank === 'number'
+
+function categoryTabs(styles) {
+  return [
+    { id: 'featured', n: styles.filter(isFeatured).length },
+    { id: 'all', n: styles.length },
+    ...CATEGORIES.map(id => ({ id, n: styles.filter(s => s.category === id).length })),
+  ]
+}
+
+function resolveTab(picked, styles) {
+  if (picked) return picked
+  return styles.some(isFeatured) ? 'featured' : 'all'
+}
+
+function stylesInTab(styles, tab) {
+  if (tab === 'all') return styles
+  if (tab === 'featured') return styles.filter(isFeatured).sort((a, b) => a.featuredRank - b.featuredRank)
+  return styles.filter(s => s.category === tab)
+}
+
+/** 一行分类标签，不换行，放不下左右滑；下面一句说明这一类适合做什么 */
+function CategoryTabs({ tabs, tab, onPick }) {
+  const t = useT()
+  const nav = React.useRef(null)
+  React.useEffect(() => {
+    // 选中的标签不在视野里就横向挪过去，不连带页面竖着滚
+    const bar = nav.current
+    const on = bar?.querySelector('[aria-selected="true"]')
+    if (!bar || !on) return
+    const box = on.getBoundingClientRect()
+    const view = bar.getBoundingClientRect()
+    if (box.left >= view.left && box.right <= view.right) return
+    bar.scrollLeft += box.left - view.left - (view.width - box.width) / 2
+  }, [tab])
+  return (
+    <>
+      <div ref={nav} className="lv-tabs" role="tablist" aria-label={t('platform.tabs')}>
+        {tabs.map(x => (
+          <button key={x.id} type="button" role="tab" aria-selected={x.id === tab} className={x.id === tab ? 'on' : ''} onClick={() => onPick(x.id)}>
+            {x.id === 'featured' ? <span className={x.id === tab ? '' : 'star'} aria-hidden="true">★</span> : null}
+            {t(`platform.tab.${x.id}`)}
+            <span className="n">{x.n}</span>
+          </button>
+        ))}
+      </div>
+      <div className="lv-subtle lv-tab-hint">{t(`platform.hint.${tab}`)}</div>
+    </>
   )
 }
 
