@@ -45,11 +45,7 @@ export default {
   'prompt.distill': 'Distill this video into my own style (drag the reference video in). The qualities I want to keep: ',
   'prompt.recommend': 'I\'m not sure which style to use. Recommend a few from the official styles{want}. The video I want to make: ',
   'prompt.recommendWant': ' ({list})',
-  'prompt.portrait': 'portrait 9:16',
-  'prompt.landscape': 'landscape 16:9',
-  'prompt.portrait34': 'portrait 3:4',
   'prompt.about': 'related to "{q}"',
-  'prompt.sep': ', ',
 
   // 作品页
   'works.title': 'Videos',
@@ -109,7 +105,6 @@ export default {
   'platform.count': '{n} · free with an account · downloaded when you use them',
   'platform.recommendTitle': 'Tell the director what you want to make and get a few official styles to choose from',
   'platform.recommend': 'Not sure? Let AI recommend',
-  'platform.all': 'All',
   'platform.offline': 'Can\'t reach lovideo.ai right now. Showing the last style list.',
   'platform.none': 'No matching styles.',
   'platform.tabs': 'Style categories',

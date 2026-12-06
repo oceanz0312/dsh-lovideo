@@ -43,11 +43,7 @@ export default {
   'prompt.distill': '把这段视频蒸馏成我的风格（把参考视频拖进来），想保留的特点是：',
   'prompt.recommend': '不知道用哪个风格，帮我从官方风格里推荐几个{want}。我想做的视频是：',
   'prompt.recommendWant': '（{list}）',
-  'prompt.portrait': '竖版 9:16',
-  'prompt.landscape': '横版 16:9',
-  'prompt.portrait34': '竖版 3:4',
   'prompt.about': '和「{q}」有关',
-  'prompt.sep': '，',
 
   // 作品页
   'works.title': '作品',
@@ -107,7 +103,6 @@ export default {
   'platform.count': '{n} 个 · 注册即免费 · 用到时下载到本机',
   'platform.recommendTitle': '说说你想做什么视频，导演从官方风格里挑几个给你选',
   'platform.recommend': '不知道选哪个？AI 帮你推荐',
-  'platform.all': '全部',
   'platform.offline': '现在连不上 lovideo.ai，显示的是上次的风格列表。',
   'platform.none': '没有符合的风格。',
   'platform.tabs': '风格分类',

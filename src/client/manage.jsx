@@ -2,7 +2,6 @@
 import * as React from 'react'
 import { api, fileUrl, loginUrl, openExternal, useLive } from './api.js'
 import { Badge, Button, ConfirmDialog, LinkButton, Mark, Media, Player, StatusBadge, Styles, fmtSec } from './ui.jsx'
-import { ASPECT_ORDER } from './platforms.js'
 import { Doctor, WorkActions, WorkBody, coverOf } from './cards.jsx'
 import { StyleTile, seedFavorites } from './tiles.jsx'
 import { host, openSession, startDirector, watchPanel } from './host.js'
@@ -173,9 +172,9 @@ function WorkPanel({ id, onClose }) {
 
 /* ---------- 官方风格 ---------- */
 
-/** 「AI 帮你推荐」的草稿：带上页面上已选的画幅和搜索词，用户在冒号后面补一句想做什么再发出 */
-function recommendPrompt(q, aspect) {
-  const want = [aspect === '9:16' ? t('prompt.portrait') : aspect === '3:4' ? t('prompt.portrait34') : aspect === '16:9' ? t('prompt.landscape') : '', q.trim() ? t('prompt.about', { q: q.trim() }) : ''].filter(Boolean).join(t('prompt.sep'))
+/** 「AI 帮你推荐」的草稿：带上搜索词，用户在冒号后面补一句想做什么再发出 */
+function recommendPrompt(q) {
+  const want = q.trim() ? t('prompt.about', { q: q.trim() }) : ''
   return t('prompt.recommend', { want: want ? t('prompt.recommendWant', { list: want }) : '' })
 }
 
@@ -185,7 +184,6 @@ function Platform() {
   const [st] = useLive('state', () => false)
   React.useEffect(() => seedFavorites(data?.favorites), [data])
   const [q, setQ] = React.useState('')
-  const [aspect, setAspect] = React.useState('all')
   const [picked, setPicked] = React.useState(null)
   const [sel, setSel] = React.useState(null)
   const [count, setCount] = React.useState(BATCH)
@@ -195,12 +193,12 @@ function Platform() {
   const tabs = categoryTabs(all)
   // 搜索时在全部官方风格里找，不受分类限制
   const tab = q ? 'all' : resolveTab(picked, all)
-  const list = stylesInTab(all, tab).filter(s => (!q || `${s.name}${s.use || ''}${s.description || ''}`.includes(q)) && (aspect === 'all' || (s.aspects || []).includes(aspect)))
+  const list = stylesInTab(all, tab).filter(s => (!q || `${s.name}${s.use || ''}${s.description || ''}`.includes(q)))
   // 选中的风格可能还没滚出来，详情栏照样显示它，所以从筛选后的完整列表里找
   const current = list.find(s => s.slug === sel)
   const shown = list.slice(0, count)
   const more = shown.length < list.length
-  // 搜索词、分类或画幅一变，结果换了一批，从头开始显示
+  // 搜索词或分类一变，结果换了一批，从头开始显示
   const filter = fn => v => {
     fn(v)
     setCount(BATCH)
@@ -224,12 +222,11 @@ function Platform() {
           <h1 className="lv-h1">{t('platform.title')}</h1>
           <span className="lv-subtle">{t('platform.count', { n: data?.platform?.length || 0 })}</span>
           <span className="lv-grow" />
-          <Button onClick={() => startDirector(recommendPrompt(q, aspect))} title={t('platform.recommendTitle')}>
+          <Button onClick={() => startDirector(recommendPrompt(q))} title={t('platform.recommendTitle')}>
             <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z" fill="#ff6b3d" /></svg>
             {t('platform.recommend')}
           </Button>
           <input className="lv-input" style={{ width: 200 }} placeholder={t('lib.searchStyles')} value={q} onChange={e => filter(setQ)(e.target.value)} />
-          <div className="lv-seg">{[['all', t('platform.all')], ...ASPECT_ORDER.map(a => [a, a])].map(([k, l]) => <button key={k} type="button" className={aspect === k ? 'on' : ''} onClick={() => filter(setAspect)(k)}>{l}</button>)}</div>
         </div>
         {data && all.length ? <CategoryTabs tabs={tabs} tab={tab} onPick={id => { setQ(''); filter(setPicked)(id) }} /> : null}
         {st && !st.login.account ? <LoginBanner onDone={reload} /> : null}
