@@ -14,7 +14,7 @@ import { pauseProduction, startProduction, isRunning } from './produce.js'
 import { reviseFilm, setSwitches } from './edit.js'
 import { openInJianying, startExport } from './export.js'
 import { jianyingStatus } from './jianying.js'
-import { localVoiceStatus, musicReady, speakLocal, startDefaultSetup, startSetup as startLocalVoiceSetup, useModel as useLocalVoice, voiceReady, worker as localWorker } from './localvoice.js'
+import { localVoiceStatus, musicReady, resolveLocalVoice, speakLocal, startDefaultSetup, startSetup as startLocalVoiceSetup, useModel as useLocalVoice, voiceReady, worker as localWorker } from './localvoice.js'
 import { voiceCatalog, voiceSample } from './voicecatalog.js'
 import { saveDistilled, startDistill } from './distill.js'
 import { mediaSeconds, runtimeStatus, setupCanStart, setupProgress, setupRuntime } from './runtime.js'
@@ -22,7 +22,8 @@ import { MUSIC_PROVIDERS, VOICE_PROVIDERS, publicSettings, readSettings, setting
 import { listModels, modelInfo } from './llm.js'
 import { loginState, logout, startLogin, siteUrl } from './site.js'
 import { speak } from './tts.js'
-import { tmpDir, ensureDir } from './paths.js'
+import { tmpDir } from './paths.js'
+import { cachedPreview } from './previewcache.js'
 import { notices, notify } from './notices.js'
 import { listFavorites, setFavorite } from './favorites.js'
 import { COMPOSER_MAX_SEC, COMPOSER_MIN_SEC, composerDefaults, getBrief, normalizeBrief, setBrief } from './composer.js'
@@ -341,37 +342,43 @@ export async function route(req, res) {
     const provider = String(body.provider || '')
     return json(res, 200, { url: await voiceSample(provider, String(body.voice || '').slice(0, 200)) })
   }
+  // 试听都走缓存：同一个服务、声音、同一句话念出来是同一段，听过一次再点直接放，不再生成
   if (path === 'settings/test-voice') {
-    const file = join(ensureDir(tmpDir()), `voice-test-${Date.now()}.wav`)
     // 设置页可以试听还没切过去的服务、还没选定的声音：provider、voice 只用于这一次
     const cur = readSettings()
     const p = VOICE_PROVIDERS.includes(body.provider) ? body.provider : cur.voice.provider
     const voices = typeof body.voice === 'string' ? { ...cur.voice.voices, [p]: body.voice.slice(0, 200) } : cur.voice.voices
-    const sec = await speak(String(body.text || '你好，这是 lovideo 的配音试听。').slice(0, 200), file, voiceConfig({ ...cur, voice: { ...cur.voice, provider: p, voices } }))
-    return json(res, 200, { seconds: sec, url: `tmp/${file.split(/[\\/]/).pop()}` })
+    const config = voiceConfig({ ...cur, voice: { ...cur.voice, provider: p, voices } })
+    const text = String(body.text || '你好，这是 lovideo 的配音试听。').slice(0, 200)
+    // 指纹里带上 Key：换了 Key 就真念一次，试出新 Key 能不能用
+    const r = await cachedPreview({ kind: 'voice-test', config, text }, out => speak(text, out, config))
+    return json(res, 200, { seconds: await mediaSeconds(r.file), url: r.url, cached: r.cached })
   }
   if (path === 'settings/test-music') {
-    const file = join(ensureDir(tmpDir()), `music-test-${Date.now()}.wav`)
     const cur = readSettings()
     const p = MUSIC_PROVIDERS.includes(body.provider) ? body.provider : cur.music.provider
-    const r = await generateMusic({ brief: '轻快温暖的钢琴小品，适合科普讲解', mood: 'light warm piano, soft pads, curious, 90 bpm', seconds: 30, out: file, settings: { ...cur, music: { ...cur.music, provider: p } } })
-    return json(res, 200, { seconds: r.seconds, url: `tmp/${file.split(/[\\/]/).pop()}` })
+    const settings = { ...cur, music: { ...cur.music, provider: p } }
+    const r = await cachedPreview({ kind: 'music-test', provider: p, keys: cur.keys }, out => generateMusic({ brief: '轻快温暖的钢琴小品，适合科普讲解', mood: 'light warm piano, soft pads, curious, 90 bpm', seconds: 30, out, settings }))
+    return json(res, 200, { seconds: await mediaSeconds(r.file), url: r.url, cached: r.cached })
   }
   if (path === 'local-voice/setup') return json(res, 200, startLocalVoiceSetup(String(body.model || '')))
   if (path === 'local-voice/setup-defaults') return json(res, 200, startDefaultSetup())
   if (path === 'local-voice/use') return json(res, 200, useLocalVoice(String(body.model || ''), body.voices || {}))
   if (path === 'local-voice/preview') {
     // 试听某个装好的模型：配音念一句（选的声音），配乐做 15 秒
-    const file = join(ensureDir(tmpDir()), `voice-local-${Date.now()}.wav`)
+    const model = String(body.model || '')
+    let r
     if (body.kind === 'music') {
-      const w = await localWorker(String(body.model || ''))
-      await w.speak({ prompt: String(body.prompt || 'calm lo-fi piano, soft pads, warm and curious, 80 bpm').slice(0, 300), seconds: 15, out: file })
+      const prompt = String(body.prompt || 'calm lo-fi piano, soft pads, warm and curious, 80 bpm').slice(0, 300)
+      r = await cachedPreview({ kind: 'local-music', model, prompt }, async out => (await localWorker(model)).speak({ prompt, seconds: 15, out }))
     } else {
       const lang = body.lang === 'en' ? 'en' : 'zh'
       const text = lang === 'en' ? 'Hi, this is a lovideo narration preview.' : '你好，这是 lovideo 的离线配音试听。'
-      await speakLocal(String(body.model || ''), { text, lang, out: file, voice: body.voice })
+      // 指纹用实际念的声音：没指定时就是设置里选的那个
+      const voice = resolveLocalVoice(model, lang, body.voice)
+      r = await cachedPreview({ kind: 'local-voice', model, lang, voice, text }, out => speakLocal(model, { text, lang, out, voice }))
     }
-    return json(res, 200, { seconds: await mediaSeconds(file), url: `tmp/${file.split(/[\\/]/).pop()}` })
+    return json(res, 200, { seconds: await mediaSeconds(r.file), url: r.url, cached: r.cached })
   }
   return json(res, 404, { error: '接口不存在' })
 }

@@ -766,11 +766,15 @@ export function stopAll() {
 }
 
 /** 用本机模型念一段；返回生成信息 */
+/** 实际用哪个声音：voice 是试听或分镜卡上给这部片子换的声音，这个模型没有它就用设置里选的 */
+export function resolveLocalVoice(modelId, lang, voice) {
+  const list = MODELS.find(m => m.id === modelId)?.voices?.[lang] || []
+  return voice && list.some(([id]) => id === voice) ? voice : voicesFor(modelId)[lang]
+}
+
 export async function speakLocal(modelId, { text, lang, out, instruct, voice }) {
   ensureDir(join(out, '..'))
   const w = await worker(modelId)
-  // voice：试听或分镜卡上给这部片子换的声音；不给就用设置里选的
-  const list = MODELS.find(m => m.id === modelId)?.voices?.[lang] || []
-  return w.speak({ text, lang, out, instruct, voice: voice && list.some(([id]) => id === voice) ? voice : voicesFor(modelId)[lang] })
+  return w.speak({ text, lang, out, instruct, voice: resolveLocalVoice(modelId, lang, voice) })
 }
 
