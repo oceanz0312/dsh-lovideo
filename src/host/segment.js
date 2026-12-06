@@ -104,8 +104,15 @@ What gets a segment sent back most often, so get it right the first time (where 
 Write compactly: no comments, no text before or after the call, nothing restated from the brief; draw repeated elements with a loop or a small helper. Compact code must still draw every beat in full.${resume ? `\n\nResume: an earlier attempt at this segment did not finish. ${dir}/ holds what it left; reuse what is there.` : ''}`
 }
 
+/** 本段有用户的图时，说清图在哪、怎么用（图由平台放好，模型只写文字文件） */
+function mediaNote(work, segId, dir) {
+  const files = ((work.plan.scenes.find(s => s.id === segId) || {}).media || []).map(m => m.file)
+  if (!files.length) return ''
+  return `The user's own pictures for this segment are already placed beside your files in ${dir}/: ${files.join(', ')}. Show every one of them as the description says, naming each by that relative file name wherever SKILL.md takes a picture (for example "image": "${files[0]}"); never invent, download or draw a substitute for them, and do not copy or rewrite these files.`
+}
+
 /** 本段的制作上下文（网站 production_context.py 的 build_context，只给这一段的细节） */
-function productionContext({ work, segments, seg, fps, size, narration, styleSlug, redraw }) {
+function productionContext({ work, segments, seg, fps, size, narration, styleSlug, redraw, proj }) {
   const scene = work.plan.scenes.find(s => s.id === seg.id) || {}
   const offset = seg.start / fps
   const state = s => ({ status: s.state === 'done' ? (s.carried ? 'carried' : 'submitted') : 'missing', remake: redraw.has(s.id) })
@@ -124,6 +131,8 @@ function productionContext({ work, segments, seg, fps, size, narration, styleSlu
     outline: segments.map(s => ({ id: s.id, idx: s.idx, title: s.title, start: s.start, frames: s.frames, ...state(s) })),
     segments: [{
       id: seg.id, idx: seg.idx, start: seg.start, frames: seg.frames, title: scene.title || '', description: scene.description || '', label: scene.title || '', copy: scene.copy || {},
+      // 用户的图：网站给 /work/input/ 下的路径；这里插件已经把图放进了本段目录，模型按 file（相对路径）引用即可
+      media: (scene.media || []).map(m => ({ file: m.file, path: `${proj ? segVirt(proj, seg.id) : `${PROJ}/${seg.id}`}/${m.file}` })),
       ...state(seg),
       ...(seg.brief ? { redrawRequest: seg.brief } : {}),
       narration: lines.map(x => ({
@@ -426,7 +435,8 @@ export async function makeSegmentSession(o) {
     const resume = session > 1 || attempts > 0
     const brief = [
       segmentNote(seg.id, agents, resume, size, segVirt(proj, seg.id)),
-      `Production context (task data, prepared for this attempt):\n${JSON.stringify(productionContext({ work, segments, seg, fps, size, narration, styleSlug: style.slug, redraw }), null, 1)}`,
+      mediaNote(work, seg.id, segVirt(proj, seg.id)),
+      `Production context (task data, prepared for this attempt):\n${JSON.stringify(productionContext({ work, segments, seg, fps, size, narration, styleSlug: style.slug, redraw, proj }), null, 1)}`,
       preparedText({ proj, segId: seg.id, styleDir: style.dir, resume }),
       referenceText(o.reference),
       seg.brief ? `The user asked to redraw this segment: ${seg.brief}` : '',

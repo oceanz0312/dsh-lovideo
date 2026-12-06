@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 // 工具和界面按钮调的是同一组函数（docs/DSH-user-actions：一个操作，两个调用方）。
 import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
-import { DEFAULT_DURATION, FILM_DURATIONS, MIN_SHOT_SEC, createWork, listWorks, requireWork, updateWork } from './works.js'
+import { DEFAULT_DURATION, FILM_DURATIONS, MIN_SHOT_SEC, createWork, listWorks, requireWork, updateWork, workDir } from './works.js'
 import { estimateSeconds, voiceReady } from './localvoice.js'
 import { listMine, listStyles, resolveStyle } from './styles.js'
 import { SENTENCE_MAX, joinSentences, sentencesOf } from './narration.js'
@@ -19,6 +19,7 @@ import { speak } from './tts.js'
 import { generateMusic } from './music.js'
 import { voiceCatalog } from './voicecatalog.js'
 import { ensureDir, tmpDir } from './paths.js'
+import { MEDIA_PER_SCENE, importMedia, sceneMedia } from './media.js'
 import { join } from 'node:path'
 import { modelInfo } from './llm.js'
 
@@ -413,6 +414,7 @@ const SCENE = {
     narration: { type: 'array', items: { type: 'string' }, description: `这一镜的口播，一句一项，按念的顺序，最多 ${SENTENCES_MAX} 句。每句都是带具体信息的完整句子：最多 ${SENTENCE_MAX} 个字符（长句在自然停顿处拆成两项），最少 ${SENTENCE_MIN_HAN} 个汉字（「慢慢来。」这种凑数的短句并进相邻的句子），不合格整版退回。数字写阿拉伯数字。不要旁白就给空数组。全片口播总字数约等于「片长秒数 × 3.5」，连数字和标点一起算（10 秒约 35 字、30 秒约 105 字、60 秒约 210 字；英文每秒约 2.2 个词），按镜头分下去；30 秒以上的片子每镜至少 15 秒` },
     screen_text: { type: 'array', items: { type: 'string' }, description: `这一镜屏幕上要出现的字：标题、标签、关键数字，最多 8 条、每条最多 ${SCREEN_TEXT_MAX} 个字，按出现的顺序。用词和口播里的说法一致（口播说「马龙峰 4122 米」，屏幕就写「马龙峰 4122 米」）。每条字要在画面上停够时间才读得完（约 1.5 秒加每个字 0.2 秒），所以宁少勿多：一句口播最多配一两条。不需要屏幕文字就不填` },
     seconds: { type: 'number', description: '只在没有口播时填：这一镜几秒（15 到 60）。有口播时不用填，长度由口播念完的时间决定' },
+    media: { type: 'array', items: { type: 'string' }, description: `这一镜要用的用户自己的图（照片、截图、图表），填用户拖进对话的附件的绝对路径，最多 ${MEDIA_PER_SCENE} 张，按画面里出现的顺序。只放用户给的图，不要放网上找的或生成的；没有就不填。画面描述里写清每张图在这一镜里怎么用（比如「先满屏显示门店照片，再推近招牌」）` },
   },
 }
 
@@ -481,6 +483,13 @@ const plan = tool({
     const maxShots = Math.max(1, Math.floor(duration / MIN_SHOT_SEC))
     if (args.scenes.length > maxShots) throw fixable(`片长 ${duration} 秒最多 ${maxShots} 镜（每镜至少 ${MIN_SHOT_SEC} 秒，一镜里可以有好几个画面变化），把相邻的镜头合并后再出分镜`)
     // 以内容为准：有口播的镜头，长度就是口播念完的时间（不再按导演给的秒数把画面拉长空转）
+    // 用户的图：先查路径和格式，有问题和下面的硬性约束一起退回
+    const mediaProblems = []
+    const sceneMediaList = args.scenes.map((s, i) => {
+      const r = sceneMedia(s.media, `第 ${i + 1} 镜`)
+      mediaProblems.push(...r.problems)
+      return r.media
+    })
     const scenes = args.scenes.map((s, i) => {
       // 口播一句一项（和网站一样）；给了一整段字符串也按句末标点切开
       const sentences = (Array.isArray(s.narration) ? s.narration.map(x => String(x || '').trim()).filter(Boolean) : sentencesOf({ narration: s.narration }))
@@ -489,10 +498,10 @@ const plan = tool({
       const texts = (Array.isArray(s.screen_text) ? s.screen_text : []).map(x => String(x || '').trim()).filter(Boolean)
       // 屏幕文字按网站的格式存成 copy（风格的准备脚本和制作都读它）
       const copy = Object.fromEntries(texts.map((x, k) => [`text${k + 1}`, x]))
-      return { id: `shot-${i + 1}`, title: s.title, description: String(s.description || '').trim(), narration, sentences, copy, seconds: Math.round(talk || Math.max(3, Math.min(90, Number(s.seconds) || MIN_SHOT_SEC))) }
+      return { id: `shot-${i + 1}`, title: s.title, description: String(s.description || '').trim(), narration, sentences, copy, media: sceneMediaList[i].map(m => ({ file: m.file })), seconds: Math.round(talk || Math.max(3, Math.min(90, Number(s.seconds) || MIN_SHOT_SEC))) }
     })
     // 下面几条都是给导演的硬性约束：小模型不卡就会写出画不完的描述、凑数的短句、丢掉用户给的数字
-    const problems = []
+    const problems = [...mediaProblems]
     scenes.forEach((s, i) => {
       const n = [...s.description].length
       if (n > DESCRIPTION_MAX) problems.push(`第 ${i + 1} 镜的画面描述 ${n} 个字，最多 ${DESCRIPTION_MAX} 个：只留和口播一句对一句的画面动作，删掉镜头调度和画不完的细节`)
@@ -547,6 +556,7 @@ const plan = tool({
     } else {
       work = createWork({ ...fields, plan: { revision: 1, scenes, inputs, direction: String(args.direction || '').trim().slice(0, 1200) || null, note: '', at: new Date().toISOString() } })
     }
+    importMedia(workDir(work.id), sceneMediaList.flat())
     // 用户在卡片上点「确认开拍」时没有工具调用，做完也要能叫醒这位导演
     watch(work.id, exec)
     const secs = Math.round(est)

@@ -367,6 +367,7 @@ Don't read the full keys back in your replies; only mention the last 4 character
   'plan.collapse': 'Hide storyboard',
   'plan.expand': 'Show storyboard ({n} shots)',
   'plan.sceneSecs': 'about {s}s',
+  'plan.sceneMedia': '{n} of your images',
   'plan.targetDuration': 'Target length',
   'plan.toSettings': 'Settings',
   'plan.duration': 'Length',

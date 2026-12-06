@@ -418,7 +418,7 @@ export function PlanCard(props) {
             <div className="lv-scene" key={s.id}>
               <span className="n lv-mono">{String(i + 1).padStart(2, '0')}</span>
               <span className="t">{s.title}</span>
-              <span className="lv-subtle lv-mono">{t('plan.sceneSecs', { s: s.seconds })}</span>
+              <span className="lv-subtle lv-mono">{t('plan.sceneSecs', { s: s.seconds })}{s.media?.length ? ` · ${t('plan.sceneMedia', { n: s.media.length })}` : ''}</span>
               <span className="d">{s.description}</span>
               {s.narration ? <span className="v">{s.narration}</span> : null}
             </div>

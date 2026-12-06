@@ -14,7 +14,8 @@ import { notify } from './notices.js'
 import { getWork, requireWork, updateWork, workDir } from './works.js'
 import { resolveStyle } from './styles.js'
 import { speak } from './tts.js'
-import { makeSegmentSession, referenceOf, sharedPrompt } from './segment.js'
+import { makeSegmentSession, referenceOf, segDirOf, sharedPrompt } from './segment.js'
+import { placeMedia } from './media.js'
 import { canSeeImages } from './llm.js'
 import { TAIL, sentencesOf, voiceSegment, writeNarrationJson } from './narration.js'
 import { DISTILLED_RENDER_SPEC, fill, parseRenderCommand, renderCommand, renderPage, startSite } from './render.js'
@@ -254,6 +255,10 @@ async function run_(id, ctl) {
       }
     }
 
+    // 用户的图放进每一镜自己的目录（准备脚本跑过之后，段目录才定下来）
+    const scenesById = new Map(work.plan.scenes.map(s => [s.id, s]))
+    for (const sg of pending) placeMedia(workDir(id), segDirOf(proj, sg.id), scenesById.get(sg.id)?.media)
+
     // 3. 逐段制作
     // 模型在 DSH 里没声明能看图时，交段前看检查图这一步做不了：明说，不要悄悄少一道检查
     // （自己配的模型服务默认只收文字，要在它的配置里声明能收图片）
@@ -392,7 +397,8 @@ async function makeMusic(id, settings, signal) {
 /** 一镜的内容指纹：标题、画面、口播都没变才算同一镜 */
 export function sceneSig(scene) {
   const copy = Object.values(scene.copy || {}).join('\n')
-  return JSON.stringify([scene.title || '', scene.description || '', narrationText(scene), copy])
+  const media = (scene.media || []).map(m => m.file).join('\n')
+  return JSON.stringify([scene.title || '', scene.description || '', narrationText(scene), copy, media])
 }
 
 /** 画面的「样子」：风格和画幅。换了其中一个，做好的镜头都要重画 */
@@ -402,7 +408,8 @@ const lookOf = work => `${work.style?.slug || ''}|${work.aspect || ''}`
 function pictureSig(scene) {
   const sig = scene.sig ? JSON.parse(scene.sig) : sceneSig(scene) && JSON.parse(sceneSig(scene))
   // 标题、画面描述、屏幕文字；老作品的指纹里没有屏幕文字，当作空
-  return JSON.stringify([sig[0], sig[1], sig[3] || ''])
+  // 用户的图（文件名带内容指纹）换了也要重画；老作品没有这一项，当作空
+  return JSON.stringify([sig[0], sig[1], sig[3] || '', sig[4] || ''])
 }
 
 /** 上一版做好的镜头（带内容指纹）；老作品没存指纹时从 job.json 里补出来 */
@@ -455,7 +462,7 @@ function writeJobJson(work, fps, size, hasNarration) {
     segments: segs.map(s => {
       const sc = scenes.get(s.id) || {}
       return {
-        idx: s.idx, id: s.id, title: sc.title || '', description: sc.description || '', copy: sc.copy || {}, media: [],
+        idx: s.idx, id: s.id, title: sc.title || '', description: sc.description || '', copy: sc.copy || {}, media: (sc.media || []).map(m => ({ file: m.file })),
         narration: s.voice?.sentences?.length ? { sentences: s.voice.sentences.map(l => ({ id: l.id, text: l.text, unitSeconds: [l.start, l.end] })) } : null,
         label: sc.title || '', frames: s.frames, start: s.start,
       }

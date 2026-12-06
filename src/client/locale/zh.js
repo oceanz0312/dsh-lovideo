@@ -365,6 +365,7 @@ export default {
   'plan.collapse': '收起分镜',
   'plan.expand': '看分镜（{n} 镜）',
   'plan.sceneSecs': '约 {s} 秒',
+  'plan.sceneMedia': '用户的图 {n} 张',
   'plan.targetDuration': '目标片长',
   'plan.toSettings': '去设置',
   'plan.duration': '时长',
