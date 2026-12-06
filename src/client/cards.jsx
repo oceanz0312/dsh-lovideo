@@ -516,7 +516,7 @@ const EN_LINE = 'Hi, this is a lovideo narration preview.'
 
 /**
  * 分镜卡上的时长、字幕、配音、配乐（和 lovideo 网站的分镜卡一样每项一行）：
- * 配音能只给这部片子换声音（列出现在的配音服务里这部片子语言的声音，每个都能试听），配乐能换来源；
+ * 配音能只给这部片子换声音（列出现在的配音服务里这部片子语言的声音，在「更换」里每个都能试听），配乐能换来源；
  * 两行右边都有总开关。都是开拍前改，记进这部片子的 choices。
  */
 function PlanOptions({ w }) {
@@ -586,13 +586,13 @@ function PlanOptions({ w }) {
         <span className="lv-mini">{t('common.subtitles')}<Switch checked={subsOn} busy={busy === 'subtitles'} label={t('common.subtitles')} onChange={x => set('subtitles', { subtitles: x })} /></span>
       </div>
 
-      {/* 配音、配乐两行一个样子：名字 · 说明 · 导演建议，右边「更换」和总开关；换服务、下载、填 Key 都去设置 */}
+      {/* 配音、配乐两行一个样子：名字 · 说明 · 导演建议，右边「更换」和总开关；换服务、下载、填 Key 都去设置。
+          行内不放试听：这里放的是样音或通用试听句，不是这部片子真实的配音、配乐，容易误导；要试听去「更换」里逐个听 */}
       <div className={`lv-prow ${voiceOn ? '' : 'off'}`}>
         <span className="k">{t('common.voice')}</span>
         <div className="m">
           {!v ? <span className="lv-subtle lv-shimmer">{t('plan.loadingVoice')}</span> : voiceOn ? (
             <>
-              {v.current ? <ListenButton size="round" kind="plain" label="" load={preview(v.current)} /> : null}
               <b>{v.current?.name || v.service}</b>
               <span className="lv-subtle lv-truncate">{[langName, v.current?.gender, v.current?.note, v.service].filter(Boolean).join(' · ')}</span>
             </>
@@ -618,7 +618,6 @@ function PlanOptions({ w }) {
         <div className="m">
           {musicOn ? (
             <>
-              {src?.ok && src.model ? <ListenButton size="round" kind="plain" label="" load={musicPreview(src)} /> : null}
               <b>{w.music?.brief || t('common.music')}</b>
               {src ? <span className="lv-subtle lv-truncate">{[src.name, src.note].filter(Boolean).join(' · ')}</span> : null}
             </>
