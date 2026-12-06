@@ -1,6 +1,6 @@
 {
   "name": "dsh-lovideo",
-  "version": "0.6.10",
+  "version": "0.6.11",
   "description": "Turn one sentence into a styled explainer video in DeepSeek Harness, rendered locally. / lovideo 视频插件：在 DeepSeek Harness 里一句话做出任意风格的讲解视频，本机渲染。",
   "homepage": "https://lovideo.ai",
   "repository": {
@@ -80,8 +80,8 @@
   "license": "MIT",
   "lovideo": {
     "whatsNew": {
-      "zh": "登录确认页带上来源标记，方便统计从 DeepSeek Harness 来的新用户；功能不变。",
-      "en": "The sign-in page link now carries a source tag so new users from DeepSeek Harness can be counted; no feature changes."
+      "zh": "修好数学推导动画、扁平科普动画、影像叙事等 8 个新风格做不出片的问题，三种画幅都能用了。",
+      "en": "Fixed the 8 new styles (Math Proof, Flat Science, Image Narrative and more) failing to make a film; all three aspect ratios now work."
     }
   }
 }
