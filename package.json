@@ -1,6 +1,6 @@
 {
   "name": "dsh-lovideo",
-  "version": "0.6.12",
+  "version": "0.6.13",
   "description": "Turn one sentence into a styled explainer video in DeepSeek Harness, rendered locally. / lovideo 视频插件：在 DeepSeek Harness 里一句话做出任意风格的讲解视频，本机渲染。",
   "homepage": "https://lovideo.ai",
   "repository": {
@@ -80,8 +80,8 @@
   "license": "MIT",
   "lovideo": {
     "whatsNew": {
-      "zh": "拖进对话的照片和截图可以直接放进片子里，影像叙事、产品改版发布片等风格能用上你自己的图了。",
-      "en": "Photos and screenshots you drop into the chat can now appear in your film, so styles like Image Narrative and Redesign Reveal use your own pictures."
+      "zh": "新片默认 3:4 画幅；配音、配乐试听过一次，再点马上就能听；官方风格页改成按用途分类筛选。",
+      "en": "New films default to 3:4; voice and music previews play instantly after the first listen; the official styles page now filters by category."
     }
   }
 }
