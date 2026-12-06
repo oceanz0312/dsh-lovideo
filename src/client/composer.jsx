@@ -10,7 +10,7 @@ import { coverOf } from './cards.jsx'
 import { StyleTile, seedFavorites, useFavorites } from './tiles.jsx'
 import { openManager, takeStylePick } from './host.js'
 import { lang, t, useT } from './i18n.js'
-import { ASPECT_ORDER, ASPECT_SHAPE, aspectPlatforms } from './platforms.js'
+import { ASPECT_ORDER, ASPECT_SHAPE, DEFAULT_ASPECT, aspectPlatforms, defaultAspect } from './platforms.js'
 
 // 宿主页面里的 react-dom（和宿主共用同一个 React）；拿不到时风格墙就不画，输入框里的两个选项照常可用
 let portal = null
@@ -106,7 +106,7 @@ const stores = new Map()
 function storeFor(sessionId) {
   let st = stores.get(sessionId)
   if (st) return st
-  let state = { ready: false, ...AUTO, aspect: '16:9', duration: 30 }
+  let state = { ready: false, ...AUTO, aspect: DEFAULT_ASPECT, duration: 30 }
   const subs = new Set()
   let timer = null
   let started = false
@@ -123,7 +123,7 @@ function storeFor(sessionId) {
   }
   const pick = (s, extra = {}) => {
     const aspects = s.aspects?.length ? s.aspects : ['16:9']
-    const aspect = aspects.includes(extra.aspect) ? extra.aspect : aspects.includes(state.aspect) ? state.aspect : aspects[0]
+    const aspect = aspects.includes(extra.aspect) ? extra.aspect : aspects.includes(state.aspect) ? state.aspect : defaultAspect(aspects)
     return { slug: s.slug, name: s.name, cover: coverOf(s), aspects, aspect }
   }
   st = {
@@ -144,7 +144,7 @@ function storeFor(sessionId) {
       api(`composer?session=${encodeURIComponent(sessionId)}`).then(async c => {
         const want = c.brief || c.defaults || {}
         const duration = Number.isInteger(want.duration) ? Math.min(MAX, Math.max(MIN, want.duration)) : 30
-        const aspect = ASPECT_LIST.includes(want.aspect) ? want.aspect : '16:9'
+        const aspect = ASPECT_LIST.includes(want.aspect) ? want.aspect : DEFAULT_ASPECT
         // 指定了风格（这个会话选过、或从管理页带来）才要等风格列表；默认的「导演推荐」马上显示
         const slug = preferred || c.brief?.slug || null
         const list = slug ? allStyles(await styles) : []

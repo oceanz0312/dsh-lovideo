@@ -11,8 +11,13 @@ import wechatChannels from './icons/wechat-channels.svg'
 import instagram from './icons/instagram.svg'
 import xiaohongshu from './icons/xiaohongshu.svg'
 
-/** 按钮从左到右的顺序。新片默认用哪个画幅不看这里，看风格的第一个画幅 */
+/** 按钮从左到右的顺序。新片默认用哪个画幅不看这里，看 defaultAspect */
 export const ASPECT_ORDER = ['3:4', '9:16', '16:9']
+
+/** 没选画幅时新片用 3:4（和网站、本机 composer.js 的 DEFAULT_ASPECT 一致） */
+export const DEFAULT_ASPECT = '3:4'
+/** 某个风格下的默认画幅：支持 3:4 就用 3:4，不支持就用风格自己的第一个 */
+export const defaultAspect = aspects => (aspects.includes(DEFAULT_ASPECT) ? DEFAULT_ASPECT : aspects[0])
 
 /** 画幅小框的宽高（px） */
 export const ASPECT_SHAPE = { '3:4': [14, 18], '9:16': [11, 18], '16:9': [20, 12] }

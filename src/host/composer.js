@@ -11,8 +11,12 @@ import { readJson, updateJson } from './json-file.js'
 /** 输入框里能选的片长：10 秒到 5 分钟，可以拖动也可以直接输入秒数 */
 export const COMPOSER_MIN_SEC = 10
 export const COMPOSER_MAX_SEC = 300
-/** 能出的画幅，第一个是没选时的默认（和 lovideo.ai 网站的 FILM_ASPECTS 一致） */
+/** 能出的画幅（和 lovideo.ai 网站的 FILM_ASPECTS 一致） */
 export const ASPECTS = ['16:9', '9:16', '3:4']
+/** 没选画幅时新片用 3:4（和网站的 DEFAULT_FILM_ASPECT 一致） */
+export const DEFAULT_ASPECT = '3:4'
+/** 某个风格下的默认画幅：支持 3:4 就用 3:4，不支持就用风格自己的第一个 */
+export const defaultAspect = aspects => (aspects.includes(DEFAULT_ASPECT) ? DEFAULT_ASPECT : aspects[0])
 
 const file = () => join(ensureDir(dataDir()), 'composer.json')
 
@@ -46,12 +50,12 @@ export function normalizeBrief(b, styles) {
   if (!Number.isInteger(duration) || duration < COMPOSER_MIN_SEC || duration > COMPOSER_MAX_SEC) throw bad(`片长要在 ${COMPOSER_MIN_SEC} 到 ${COMPOSER_MAX_SEC} 秒之间`)
   if (b?.slug == null) {
     const usable = a => ASPECTS.includes(a) && (!styles.length || styles.some(s => (s.aspects?.length ? s.aspects : ['16:9']).includes(a)))
-    return { slug: null, name: null, aspect: usable(b?.aspect) ? b.aspect : ASPECTS[0], duration }
+    return { slug: null, name: null, aspect: usable(b?.aspect) ? b.aspect : usable(DEFAULT_ASPECT) ? DEFAULT_ASPECT : ASPECTS.find(usable) || DEFAULT_ASPECT, duration }
   }
   const s = styles.find(x => x.slug === b?.slug)
   if (!s) throw bad('没有这个风格')
   const aspects = s.aspects?.length ? s.aspects : ['16:9']
-  const aspect = ASPECTS.includes(b.aspect) && aspects.includes(b.aspect) ? b.aspect : aspects[0]
+  const aspect = ASPECTS.includes(b.aspect) && aspects.includes(b.aspect) ? b.aspect : defaultAspect(aspects)
   return { slug: s.slug, name: s.name, aspect, duration }
 }
 

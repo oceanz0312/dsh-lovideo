@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 // 工具和界面按钮调的是同一组函数（docs/DSH-user-actions：一个操作，两个调用方）。
 import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
+import { defaultAspect } from './composer.js'
 import { DEFAULT_DURATION, FILM_DURATIONS, MIN_SHOT_SEC, createWork, listWorks, requireWork, updateWork, workDir } from './works.js'
 import { estimateSeconds, voiceReady } from './localvoice.js'
 import { listMine, listStyles, resolveStyle } from './styles.js'
@@ -430,7 +431,7 @@ const plan = tool({
       work_id: { type: 'string', description: '改已有作品的分镜时填；新片子不填' },
       title: { type: 'string', description: '片名' },
       style: { type: 'string', description: '风格 slug（来自 lovideo_styles）' },
-      aspect: { type: 'string', enum: Object.keys(ASPECTS), description: '画幅，必填：16:9 横版、9:16 竖版、3:4 竖版。用户这条消息里写了「竖版」「横版」或比例，就照用户写的（只说「竖版」是 9:16）；没写就用输入框里选的；都没有再用风格的第一个画幅。改分镜时照原来的填。只能填这个风格支持的画幅' },
+      aspect: { type: 'string', enum: Object.keys(ASPECTS), description: '画幅，必填：16:9 横版、9:16 竖版、3:4 竖版。用户这条消息里写了「竖版」「横版」或比例，就照用户写的（只说「竖版」是 9:16）；没写就用输入框里选的；都没有就用 3:4（风格不支持 3:4 时用它的第一个画幅）。改分镜时照原来的填。只能填这个风格支持的画幅' },
       duration: { type: 'integer', description: `目标片长（秒），${FILM_DURATIONS[0]} 到 ${FILM_DURATIONS.at(-1)}。用户这条消息里写了片长（「30 秒」「一分钟」）就照用户写的，取 ${FILM_DURATIONS.join('、')} 里最近的一档；没写就用输入框里选的秒数；都没有就 ${DEFAULT_DURATION}。这是目标不是指标：素材撑不满就做短一点，不要凑；镜头数不超过「片长 ÷ ${MIN_SHOT_SEC}」` },
       subtitles: { type: 'boolean', description: '要不要字幕（字幕就是口播原文）。有配音时一般要；用户说不要就 false' },
       voice: {
@@ -474,7 +475,7 @@ const plan = tool({
     const cur = args.work_id ? requireWork(args.work_id) : null
     // 改分镜没说画幅就沿用这部片子原来的（导演按新时长、新风格重出时常常漏掉画幅）
     const keepAspect = cur?.aspect && (!st.aspects || st.aspects.includes(cur.aspect)) ? cur.aspect : null
-    const aspect = args.aspect || keepAspect || (st.aspects || ['16:9'])[0]
+    const aspect = args.aspect || keepAspect || defaultAspect(st.aspects || ['16:9'])
     if (st.aspects && !st.aspects.includes(aspect)) throw new Error(`风格「${st.name}」只支持 ${st.aspects.join('、')}`)
     // 用户在分镜卡上定过的（时长、配音、配乐、字幕）以用户为准，导演这一版给的不算
     const userSet = cur?.choices || {}

@@ -77,7 +77,8 @@ export function createWork(fields) {
     createdAt: now,
     updatedAt: now,
     status: 'draft',
-    aspect: '16:9',
+    // 和输入框没选画幅时一样默认 3:4（composer.js 的 DEFAULT_ASPECT）；导演出分镜时按风格定下来
+    aspect: '3:4',
     fps: 30,
     duration: DEFAULT_DURATION,
     voice: { enabled: true },
