@@ -256,8 +256,8 @@ a.lv-btn{text-decoration:none}
 .lvc-empty{grid-column:1/-1;text-align:center;padding:30px 0}
 .lvc-foot{text-align:center;padding:18px 0 4px}
 .lv-foot-more{margin-top:4px}
-.lv-ext-link{color:var(--dsw-alias-state-business-primary,var(--dsw-alias-label-primary));text-decoration:none}
-.lv-ext-link:hover{text-decoration:underline}
+.lv-ext-link{color:var(--dsw-alias-state-business-primary,var(--dsw-alias-label-primary));text-decoration:underline;text-underline-offset:2px}
+.lv-ext-link:hover{opacity:.8}
 `
 
 /**

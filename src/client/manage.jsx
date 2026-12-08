@@ -43,7 +43,7 @@ const PAGE_CSS = `
 .lv-tabs button.on{border-color:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary);font-weight:500;background:var(--dsw-alias-interactive-bg-hover)}
 .lv-tabs .star{color:#ff6b3d}
 .lv-tabs .n{font-size:11px;opacity:.65;font-variant-numeric:tabular-nums}
-.lv-tab-hint{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;margin:0 0 14px}
+.lv-tab-hint{margin:0 0 14px}
 .lv-banner{animation:lv-in var(--lv-slow) var(--lv-ease-out);display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--dsw-alias-card-fill);margin-bottom:16px}
 `
 
@@ -220,7 +220,11 @@ function Platform() {
       <div ref={top}>
         <div className="lv-head">
           <h1 className="lv-h1">{t('platform.title')}</h1>
-          <span className="lv-subtle">{t('platform.count', { n: data?.platform?.length || 0 })}</span>
+          <span className="lv-subtle">
+            {t('platform.count', { n: data?.platform?.length || 0 })}
+            {' · '}
+            <MoreStylesOnWeb />
+          </span>
           <span className="lv-grow" />
           <Button onClick={() => startDirector(recommendPrompt(q))} title={t('platform.recommendTitle')}>
             <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z" fill="#ff6b3d" /></svg>
@@ -298,10 +302,7 @@ function CategoryTabs({ tabs, tab, onPick }) {
           </button>
         ))}
       </div>
-      <div className="lv-subtle lv-tab-hint">
-        <span>{t(`platform.hint.${tab}`)}</span>
-        <MoreStylesOnWeb />
-      </div>
+      <div className="lv-subtle lv-tab-hint">{t(`platform.hint.${tab}`)}</div>
     </>
   )
 }
