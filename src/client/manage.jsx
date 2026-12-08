@@ -1,7 +1,7 @@
 // 侧栏「lovideo 视频」：作品、官方风格、我的风格、设置。随时点开看，和对话里的卡片读同一份数据。
 import * as React from 'react'
 import { api, fileUrl, loginUrl, openExternal, useLive } from './api.js'
-import { Badge, Button, ConfirmDialog, LinkButton, Mark, Media, Player, StatusBadge, Styles, fmtSec } from './ui.jsx'
+import { Badge, Button, ConfirmDialog, LinkButton, Mark, Media, MoreStylesOnWeb, Player, StatusBadge, Styles, fmtSec } from './ui.jsx'
 import { Doctor, WorkActions, WorkBody, coverOf } from './cards.jsx'
 import { StyleTile, seedFavorites } from './tiles.jsx'
 import { host, openSession, startDirector, watchPanel } from './host.js'
@@ -43,7 +43,7 @@ const PAGE_CSS = `
 .lv-tabs button.on{border-color:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary);font-weight:500;background:var(--dsw-alias-interactive-bg-hover)}
 .lv-tabs .star{color:#ff6b3d}
 .lv-tabs .n{font-size:11px;opacity:.65;font-variant-numeric:tabular-nums}
-.lv-tab-hint{margin:0 0 14px}
+.lv-tab-hint{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;margin:0 0 14px}
 .lv-banner{animation:lv-in var(--lv-slow) var(--lv-ease-out);display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--dsw-alias-card-fill);margin-bottom:16px}
 `
 
@@ -298,7 +298,10 @@ function CategoryTabs({ tabs, tab, onPick }) {
           </button>
         ))}
       </div>
-      <div className="lv-subtle lv-tab-hint">{t(`platform.hint.${tab}`)}</div>
+      <div className="lv-subtle lv-tab-hint">
+        <span>{t(`platform.hint.${tab}`)}</span>
+        <MoreStylesOnWeb />
+      </div>
     </>
   )
 }

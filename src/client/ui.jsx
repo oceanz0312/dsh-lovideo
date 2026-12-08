@@ -255,6 +255,9 @@ a.lv-btn{text-decoration:none}
 .lvc-new{display:grid;place-items:center;text-align:center;line-height:1.7;font-size:13px;color:var(--dsw-alias-label-secondary);background:transparent;border:1.5px dashed var(--dsw-alias-border-l4)}
 .lvc-empty{grid-column:1/-1;text-align:center;padding:30px 0}
 .lvc-foot{text-align:center;padding:18px 0 4px}
+.lv-foot-more{margin-top:4px}
+.lv-ext-link{color:var(--dsw-alias-state-business-primary,var(--dsw-alias-label-primary));text-decoration:none}
+.lv-ext-link:hover{text-decoration:underline}
 `
 
 /**
@@ -358,6 +361,19 @@ export function LinkButton({ kind, size, href, children }) {
     <a className={`lv-btn ${kind || ''} ${size || ''}`} href={href} target="_blank" rel="noopener noreferrer">
       {children}
     </a>
+  )
+}
+
+/** 引导前往 lovideo.ai 查看更多风格与 3D 渲染（桌面版和网页版都由系统浏览器打开） */
+export function MoreStylesOnWeb({ className }) {
+  const t = useT()
+  return (
+    <span className={className}>
+      {t('platform.moreWeb')}{' '}
+      <a className="lv-ext-link" href="https://lovideo.ai/styles" target="_blank" rel="noopener noreferrer">
+        lovideo.ai
+      </a>
+    </span>
   )
 }
 

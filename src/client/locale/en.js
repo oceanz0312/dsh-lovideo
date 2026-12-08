@@ -103,6 +103,7 @@ export default {
   // 官方风格、风格卡片、收藏
   'platform.title': 'Official styles',
   'platform.count': '{n} · free with an account · downloaded when you use them',
+  'platform.moreWeb': 'More 120+ styles & 3D rendering on',
   'platform.recommendTitle': 'Tell the director what you want to make and get a few official styles to choose from',
   'platform.recommend': 'Not sure? Let AI recommend',
   'platform.offline': 'Can\'t reach lovideo.ai right now. Showing the last style list.',

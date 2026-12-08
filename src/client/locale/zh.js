@@ -101,6 +101,7 @@ export default {
   // 官方风格、风格卡片、收藏
   'platform.title': '官方风格',
   'platform.count': '{n} 个 · 注册即免费 · 用到时下载到本机',
+  'platform.moreWeb': '更多 120+ 风格与 3D 渲染请前往',
   'platform.recommendTitle': '说说你想做什么视频，导演从官方风格里挑几个给你选',
   'platform.recommend': '不知道选哪个？AI 帮你推荐',
   'platform.offline': '现在连不上 lovideo.ai，显示的是上次的风格列表。',

@@ -5,7 +5,7 @@
 // 配音、配乐、字幕不在这里选：导演出分镜时建议，用户在分镜卡上改。
 import * as React from 'react'
 import { api, fileUrl, subscribe, useLive } from './api.js'
-import { Styles, durLabel, fmtSec } from './ui.jsx'
+import { MoreStylesOnWeb, Styles, durLabel, fmtSec } from './ui.jsx'
 import { coverOf } from './cards.jsx'
 import { StyleTile, seedFavorites, useFavorites } from './tiles.jsx'
 import { openManager, takeStylePick } from './host.js'
@@ -592,7 +592,10 @@ export function Library(props) {
         </div>
       )}
       {more ? <div ref={end} style={{ height: 1 }} aria-hidden="true" /> : null}
-      <div className="lv-subtle lvc-foot">{tab === 'works' ? t('lib.footWorks') : tab === 'favs' ? t('lib.footFavs') : t('lib.footAll')}</div>
+      <div className="lv-subtle lvc-foot">
+        <div>{tab === 'works' ? t('lib.footWorks') : tab === 'favs' ? t('lib.footFavs') : t('lib.footAll')}</div>
+        {tab === 'all' ? <div className="lv-foot-more"><MoreStylesOnWeb /></div> : null}
+      </div>
       </div>
     </div>
   )

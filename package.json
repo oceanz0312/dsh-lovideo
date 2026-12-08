@@ -1,6 +1,6 @@
 {
   "name": "dsh-lovideo",
-  "version": "0.6.13",
+  "version": "0.6.14",
   "description": "Turn one sentence into a styled explainer video in DeepSeek Harness, rendered locally. / lovideo 视频插件：在 DeepSeek Harness 里一句话做出任意风格的讲解视频，本机渲染。",
   "homepage": "https://lovideo.ai",
   "repository": {
@@ -80,8 +80,8 @@
   "license": "MIT",
   "lovideo": {
     "whatsNew": {
-      "zh": "新片默认 3:4 画幅；配音、配乐试听过一次，再点马上就能听；官方风格页改成按用途分类筛选。",
-      "en": "New films default to 3:4; voice and music previews play instantly after the first listen; the official styles page now filters by category."
+      "zh": "官方风格聚焦 24 套本机流畅运行的平面基础风格；官方风格页和风格墙新增前往 lovideo.ai 查看更多 120+ 风格与 3D 渲染的入口。",
+      "en": "Official styles now focus on 24 smooth local 2D styles, with a link to lovideo.ai for 120+ more styles and 3D rendering."
     }
   }
 }
